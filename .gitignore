@@ -1,0 +1,7 @@
+*.exe
+*~
+*.lnk
+\#*\#
+build
+work/data
+work/misc
