@@ -2151,6 +2151,21 @@ DEBUGEnd(debug_state *DebugState, game_input *Input)
     DebugState->NextHotInteraction = {};
 }
 
+// COULDDO: Expand out and remove function?
+internal game_assets *
+DEBUGGetGameAssets(game_memory *Memory)
+{
+    game_assets *Assets = 0;
+
+    tran_state *TranState = Memory->TranState;
+    if(TranState)
+    {
+        Assets = TranState->Assets;
+    }
+
+    return(Assets);
+}
+
 extern "C"
 DEBUG_GAME_FRAME_END(DEBUGGameFrameEnd)
 {

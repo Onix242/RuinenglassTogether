@@ -22,8 +22,9 @@
   More to come!!!
 */
 
-#include "ruinenglass_platform.h"
-#include "ruinenglass_shared.h"
+#include "ruinenglass_types.h"
+#include "platform_ruinenglass.h"
+#include "core_ruinenglass.h"
 
 // TODO: Remove DirectSound (dsound) lib to enable #LEAN_AND_MEAN
 // #define WIN32_LEAN_AND_MEAN
@@ -1458,11 +1459,11 @@ wWinMain(HINSTANCE Instance,
     Win32GetEXEFileName(State);
     
     char SourceGameCodeDLLFullPath[WIN32_STATE_FILE_NAME_COUNT];
-    Win32BuildEXEPathFileName(State, "core_ruinenglass.dll",
+    Win32BuildEXEPathFileName(State, "platform_ruinenglass.dll",
                               sizeof(SourceGameCodeDLLFullPath), SourceGameCodeDLLFullPath);
 
     char TempGameCodeDLLFullPath[WIN32_STATE_FILE_NAME_COUNT];
-    Win32BuildEXEPathFileName(State, "core_ruinenglass_temp.dll",
+    Win32BuildEXEPathFileName(State, "platform_ruinenglass_temp.dll",
                               sizeof(TempGameCodeDLLFullPath), TempGameCodeDLLFullPath);
 
     char GameCodeLockFullPath[WIN32_STATE_FILE_NAME_COUNT];

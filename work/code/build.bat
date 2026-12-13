@@ -63,7 +63,7 @@ REM  x64 Build
 REM
 
 echo WAITING FOR PDB > lock.tmp
-cl %CompilerFlags% ..\work\code\core_ruinenglass.cpp %GameDLLFlags%
+cl %CompilerFlags% ..\work\code\platform_ruinenglass.cpp %GameDLLFlags%
 del lock.tmp
 cl /Fe:%GameExeName%.exe %CompilerFlags% ..\work\code\win32_ruinenglass.cpp %LinkerFlags%
 popd

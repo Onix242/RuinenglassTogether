@@ -6,6 +6,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "ruinenglass_particles.h"
+
 internal void
 SpawnFire(particle_cache *Cache, v3 AtPInit)
 {

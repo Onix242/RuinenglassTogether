@@ -393,7 +393,7 @@ main(int ArgCount, char **Args)
     char *FileNames[] =
     {
         "ruinenglass_sim_region.h",
-        "ruinenglass_platform.h",
+        "platform_ruinenglass.h",
         "ruinenglass_math.h",
         "ruinenglass_world.h",
     };

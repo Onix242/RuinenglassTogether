@@ -7,6 +7,33 @@
    $Notice: $
    ======================================================================== */
 
+//
+// IDs
+//
+
+// STUDY: Fake type for things to be passed around typed, and good
+// compile-time checking, instead of void.
+#pragma pack(push, 1)
+struct bitmap_id
+{
+    u32 Value;
+};
+
+struct sound_id
+{
+    u32 Value;
+};
+
+struct font_id
+{
+    u32 Value;
+};
+#pragma pack(pop)
+
+//
+//
+//
+
 // NOTE: Actual max unicode codepoints!
 #define ONE_PAST_MAX_FONT_CODEPOINT (0x10FFFF + 1)
 

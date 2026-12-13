@@ -1,4 +1,4 @@
-#if !defined(RUINENGLASS_PLATFORM_H)
+#if !defined(PLATFORM_RUINENGLASS_H)
 /* ========================================================================
    $File: $
    $Date: $
@@ -7,34 +7,15 @@
    $Notice: $
    ======================================================================== */
 
-#include "ruinenglass_types.h"
-
 #ifdef __cplusplus
 CExternStart
 #endif
 
+#include "ruinenglass_file_formats.h"
+
 // NOTE: Force NVIDIA and AMD to avoid using iGPU
 __declspec(dllexport) unsigned long NvOptimusEnablement = 0x00000001;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
-
-// STUDY: Fake type for things to be passed around typed, and good
-// compile-time checking, instead of void.
-#pragma pack(push, 1)
-struct bitmap_id
-{
-    u32 Value;
-};
-
-struct sound_id
-{
-    u32 Value;
-};
-
-struct font_id
-{
-    u32 Value;
-};
-#pragma pack(pop)
 
 /*
   NOTE: Services that the platform layer provides to the game.
@@ -422,5 +403,5 @@ EndTicketMutex(ticket_mutex *Mutex)
     AtomicAddU64(&Mutex->Serving, 1);
 }
 
-#define RUINENGLASS_PLATFORM_H
+#define PLATFORM_PLATFORM_H
 #endif

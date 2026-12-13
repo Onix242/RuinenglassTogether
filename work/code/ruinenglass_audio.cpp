@@ -6,6 +6,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "ruinenglass_audio.h"
+
 internal playing_sound *
 PlaySound(audio_state *AudioState, sound_id SoundID)
 {
