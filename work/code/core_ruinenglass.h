@@ -18,7 +18,6 @@
 #include "ruinenglass_hash.h"
 #include "ruinenglass_random.h"
 
-#include "config.h"
 #include "palette.h"
 
 internal void

@@ -935,6 +935,10 @@ UpdateAndRenderWorld(game_state *GameState, world_mode *WorldMode, tran_state *T
 
     EndSim(&WorldSim, World);
 
+    //
+    // Go to main menu
+    //
+
     b32 HeroesExist = false;
     foreach(u32, ConHeroIndex, GameState->ControlledHeroes)
     {

@@ -82,11 +82,7 @@ enum game_mode
 
 struct game_state
 {
-    // NOTE: For live-loop editing when reloading, platform is a no
-    // since it sets isinitalise to true if reloaded before startup.
-//    b32 IsInitialised;
-
-    memory_arena TotalArena;
+    memory_arena GameArena;
 
     memory_arena ModeArena; // NOTE: Something that tracks with the game is where the particle system belongs!
     memory_arena AudioArena; // TODO: Move into audio system proper

@@ -8,6 +8,31 @@
 
 #include "ruinenglass_meta_mode.h"
 
+internal void
+PlayIntroCutscene(game_state *GameState, tran_state *TranState)
+{
+    SetGameMode(GameState, TranState, GameMode_Cutscene);
+
+    game_mode_cutscene *Result = PushStruct(&GameState->ModeArena, game_mode_cutscene);
+
+    Result->ID = CutsceneID_Intro;
+    Result->t = 0;
+
+    GameState->Cutscene = Result;
+}
+
+internal void
+PlayTitleScreen(game_state *GameState, tran_state *TranState)
+{
+    SetGameMode(GameState, TranState, GameMode_TitleScreen);
+
+    game_mode_title_screen *Result = PushStruct(&GameState->ModeArena, game_mode_title_screen);
+
+    Result->t = 0;
+
+    GameState->TitleScreen = Result;
+}
+
 #define CUTSCENE_WARMUP_SECONDS 2.0f
 
 internal void
@@ -290,6 +315,35 @@ CheckForMetaInput(game_state *GameState, tran_state *TranState, game_input *Inpu
 }
 
 internal b32
+UpdateAndRenderTitleScreen(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s Dim,
+                           game_input *Input, game_mode_title_screen *TitleScreen)
+{
+    game_assets *Asssets = TranState->Assets;
+
+    b32 Result = CheckForMetaInput(GameState, TranState, Input);
+    if(!Result)
+    {
+        Clear(RenderGroup, V4(0.25f, 0.25f, 0.25f, 0.0f));
+
+        // TODO: Add title screen UI here
+//        char Text[256];
+//        FormatString(sizeof(Text), Text, "Start Game");
+//        BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
+
+        if(TitleScreen->t > 10.0f)
+        {
+            PlayIntroCutscene(GameState, TranState);
+        }
+        else
+        {
+            TitleScreen->t += Input->dtForFrame;
+        }
+    }
+
+    return(Result);
+}
+
+internal b32
 UpdateAndRenderCutscene(game_state *GameState, tran_state *TranState, render_group *RenderGroup,
                         v2s Dim, game_input *Input, game_mode_cutscene *Cutscene)
 {
@@ -318,53 +372,5 @@ UpdateAndRenderCutscene(game_state *GameState, tran_state *TranState, render_gro
     }
 
     return(Result);
-}
-
-internal b32
-UpdateAndRenderTitleScreen(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s Dim,
-                           game_input *Input, game_mode_title_screen *TitleScreen)
-{
-    game_assets *Asssets = TranState->Assets;
-
-    b32 Result = CheckForMetaInput(GameState, TranState, Input);
-    if(!Result)
-    {
-        Clear(RenderGroup, V4(0.25f, 0.25f, 0.25f, 0.0f));
-        if(TitleScreen->t > 10.0f)
-        {
-            PlayIntroCutscene(GameState, TranState);
-        }
-        else
-        {
-            TitleScreen->t += Input->dtForFrame;
-        }
-    }
-
-    return(Result);
-}
-
-internal void
-PlayIntroCutscene(game_state *GameState, tran_state *TranState)
-{
-    SetGameMode(GameState, TranState, GameMode_Cutscene);
-
-    game_mode_cutscene *Result = PushStruct(&GameState->ModeArena, game_mode_cutscene);
-
-    Result->ID = CutsceneID_Intro;
-    Result->t = 0;
-
-    GameState->Cutscene = Result;
-}
-
-internal void
-PlayTitleScreen(game_state *GameState, tran_state *TranState)
-{
-    SetGameMode(GameState, TranState, GameMode_TitleScreen);
-
-    game_mode_title_screen *Result = PushStruct(&GameState->ModeArena, game_mode_title_screen);
-
-    Result->t = 0;
-
-    GameState->TitleScreen = Result;
 }
 

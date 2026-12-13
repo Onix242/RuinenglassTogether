@@ -3,15 +3,15 @@
    $File: $
    $Date: $
    $Revision: $
-   $Creator: Casey Muratori $
-   $Notice: (C) Copyright 2014 by Molly Rocket, Inc. All Rights Reserved. $
+   $Creator: Michael Chow $
+   $Notice: $
    ======================================================================== */
 
 struct debug_table;
 #define DEBUG_GAME_FRAME_END(name) void name(game_memory *Memory, game_input *Input, game_render_commands *RenderCommands)
 typedef DEBUG_GAME_FRAME_END(debug_game_frame_end);
 
-// NOTE: Two pointers is weird, you can almost generate a unique id
+// STUDY: Two pointers is weird, you can almost generate a unique id
 // with enough space, sometimes it can be up to four. What if things
 // only exist in a for loop, pile thing stuff, for loop identification
 // and integer in another system.
@@ -186,22 +186,6 @@ struct timed_block
     }
 };
 
-#else
-
-#define TIMED_BLOCK(...)
-#define TIMED_FUNCTION(...) 
-#define BEGIN_BLOCK(...)
-#define END_BLOCK(...)
-#define FRAME_MARKER(...)
-
-#endif
-
-#ifdef __cplusplus
-}
-#endif
-
-#if defined(__cplusplus) && BUILD_INTERNAL
-
 // NOTE: For platform layer access
 extern debug_event *DEBUGGlobalEditEvent;
 
@@ -306,7 +290,62 @@ internal void DEBUG_HIT(debug_id ID, f32 ZValue);
 internal b32 DEBUG_HIGHLIGHTED(debug_id ID, v4 *Colour);
 internal b32 DEBUG_REQUESTED(debug_id ID);
 
+internal void
+DebugList(memory_arena *ModeArena, memory_arena *AudioArena, memory_arena *TranArena)
+{    
+    {
+        DEBUG_DATA_BLOCK("Renderer");
+        DEBUG_B32(Global_Renderer_TestWeirdDrawBufferSize);
+        {
+            DEBUG_DATA_BLOCK("Camera");
+            DEBUG_B32(Global_Renderer_Camera_UseDebug);
+            DEBUG_VALUE(Global_Renderer_Camera_DebugDistance);
+            DEBUG_B32(Global_Renderer_Camera_RoomBased);
+        }
+    }
+
+    {
+        DEBUG_DATA_BLOCK("AI/Familiar");
+        DEBUG_B32(Global_AI_Familiar_FollowsHero);
+    }
+
+    {
+        DEBUG_DATA_BLOCK("Particles");
+        DEBUG_B32(Global_Particles_Test);
+        DEBUG_B32(Global_Particles_ShowGrid);
+    }
+
+    {
+        DEBUG_DATA_BLOCK("Simulation");
+        DEBUG_VALUE(Global_Timestep_Percentage);
+        DEBUG_B32(Global_Simulation_UseSpaceOutlines);
+    }
+
+    {
+        DEBUG_DATA_BLOCK("Profile");
+        DEBUG_UI_ELEMENT(DebugType_FrameSlider, FrameSlider);
+        DEBUG_UI_ELEMENT(DebugType_LastFrameInfo, LastFrame);
+        DEBUG_UI_ELEMENT(DebugType_DebugMemoryInfo, DebugMemory);
+        DEBUG_UI_ELEMENT(DebugType_TopClocksList, GameUpdateAndRender);
+    }
+
+    {
+        DEBUG_DATA_BLOCK("Memory");
+        DEBUG_VALUE(ModeArena);
+
+        DEBUG_VALUE(AudioArena);
+
+        DEBUG_VALUE(TranArena);
+    }
+}
+
 #else
+
+#define TIMED_BLOCK(...)
+#define TIMED_FUNCTION(...) 
+#define BEGIN_BLOCK(...)
+#define END_BLOCK(...)
+#define FRAME_MARKER(...)
 
 internal debug_id DEBUG_POINTER_ID(void *Pointer) {debug_id NullID = {}; return(NullID);}
 
