@@ -15,6 +15,7 @@
 #include "ruinenglass_meta_mode.cpp"
 
 platform_api Platform;
+
 #if BUILD_INTERNAL
 debug_table *GlobalDebugTable;
 game_memory *DebugGlobalMemory;
@@ -25,61 +26,37 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 {
     Platform = Memory->PlatformAPI;
 
+    game_state *GameState = Memory->GameState;
+    tran_state *TranState = Memory->TranState;
+
+    memory_arena *ModeArena  = &GameState->ModeArena;
+    memory_arena *AudioArena = &GameState->AudioArena;
+    memory_arena *TranArena  = &TranState->TranArena;
+
+    Input->dtForFrame *= Global_Timestep_Percentage / 100.0f;
+
+    //
+    // Debug Interface
+    //
+
 #if BUILD_INTERNAL
     GlobalDebugTable = Memory->DebugTable;
     DebugGlobalMemory = Memory;
 
-    {
-        DEBUG_DATA_BLOCK("Renderer");
-        DEBUG_B32(Global_Renderer_TestWeirdDrawBufferSize);
-        {
-            DEBUG_DATA_BLOCK("Camera");
-            DEBUG_B32(Global_Renderer_Camera_UseDebug);
-            DEBUG_VALUE(Global_Renderer_Camera_DebugDistance);
-            DEBUG_B32(Global_Renderer_Camera_RoomBased);
-        }
-    }
-
-    {
-        DEBUG_DATA_BLOCK("AI/Familiar");
-        DEBUG_B32(Global_AI_Familiar_FollowsHero);
-    }
-
-    {
-        DEBUG_DATA_BLOCK("Particles");
-        DEBUG_B32(Global_Particles_Test);
-        DEBUG_B32(Global_Particles_ShowGrid);
-    }
-
-    {
-        DEBUG_DATA_BLOCK("Simulation");
-        DEBUG_VALUE(Global_Timestep_Percentage);
-        DEBUG_B32(Global_Simulation_UseSpaceOutlines);
-    }
-
-    {
-        DEBUG_DATA_BLOCK("Profile");
-        DEBUG_UI_ELEMENT(DebugType_FrameSlider, FrameSlider);
-        DEBUG_UI_ELEMENT(DebugType_LastFrameInfo, LastFrame);
-        DEBUG_UI_ELEMENT(DebugType_DebugMemoryInfo, DebugMemory);
-        DEBUG_UI_ELEMENT(DebugType_TopClocksList, GameUpdateAndRender);
-    }
-
+    DebugList(ModeArena, AudioArena, TranArena);
 #endif
 
-    TIMED_FUNCTION();
+    //
+    // Init Memory
+    //
 
-    Input->dtForFrame *= Global_Timestep_Percentage / 100.0f;
-
-    game_state *GameState = Memory->GameState;
     if(!GameState)
     {
-        GameState = Memory->GameState = BootstrapPushStruct(game_state, TotalArena);
+        // COULDDO: Should GameArena be used in more places?
+        GameState = Memory->GameState = BootstrapPushStruct(game_state, GameArena);
         InitialiseAudioState(&GameState->AudioState, &GameState->AudioArena);
     }
 
-    // NOTE: Transient memory init
-    tran_state *TranState = Memory->TranState;
     if(!TranState)
     {
         TranState = Memory->TranState = BootstrapPushStruct(tran_state, TranArena);
@@ -100,33 +77,15 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         //GameState->Music = PlaySound(&GameState->AudioState, GetFirstSoundFrom(TranState->Assets, Asset_Music));
     }
 
-    {
-        DEBUG_DATA_BLOCK("Memory");
-        memory_arena *ModeArena = &GameState->ModeArena;
-        DEBUG_VALUE(ModeArena);
+    temporary_memory RenderMemory = BeginTemporaryMemory(&TranState->TranArena);
 
-        memory_arena *AudioArena = &GameState->AudioArena;
-        DEBUG_VALUE(AudioArena);
+    //
+    // Render
+    //
 
-        memory_arena *TranArena = &TranState->TranArena;
-        DEBUG_VALUE(TranArena);
-    }
-
-    if(GameState->GameMode == GameMode_None)
-    {
-        //PlayTitleScreen(GameState, TranState);
-        PlayIntroCutscene(GameState, TranState);
-#if 1
-        // NOTE: Jumps straight to game
-        // TODO: Ideally you would bunch this up, and say "playworld & add new player"
-//        PlayWorld(GameState, TranState);
-
-        // NOTE: Overwrites input with start - as if some person pushed start
-        game_controller_input *Controller = GetController(Input, 0);
-        Controller->Start.EndedDown = true;
-        Controller->Start.HalfTransitionCount = 1;
-#endif
-    }
+    // TODO: Decide on what push buffer size is!
+    render_group RenderGroup_ = BeginRenderGroup(TranState->Assets, RenderCommands, RenderCommands->Dim);
+    render_group *RenderGroup = &RenderGroup_;
 
 #if 0
     {
@@ -137,20 +96,31 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 #endif
 
-    //
-    // NOTE: Render
-    //
-    temporary_memory RenderMemory = BeginTemporaryMemory(&TranState->TranArena);
+    if(GameState->GameMode == GameMode_None)
+    {
+        PlayTitleScreen(GameState, TranState);
+        //PlayIntroCutscene(GameState, TranState);
 
-    // TODO: Decide on what push buffer size is!
-    render_group RenderGroup_ = BeginRenderGroup(TranState->Assets, RenderCommands, RenderCommands->Dim);
-    render_group *RenderGroup = &RenderGroup_;
+        // NOTE: Jumps straight to game
+#if 1
+        // NOTE: Overwrites input with start - as if some person pushed start
+        game_controller_input *Controller = GetController(Input, 0);
+        Controller->Start.EndedDown = true;
+        Controller->Start.HalfTransitionCount = 1;
+#endif
+    }
 
     b32 Rerun = false;
     do
     {
         switch(GameState->GameMode)
         {
+            case GameMode_None:
+            {
+                // PlayIntroCutscene(GameState, TranState);
+                // PlayTitleScreen(GameState, TranState);
+            } break;
+
             case GameMode_TitleScreen:
             {
                 Rerun = UpdateAndRenderTitleScreen(GameState, TranState, RenderGroup, RenderCommands->Dim,
@@ -173,15 +143,7 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     } while(Rerun);
 
     EndRenderGroup(RenderGroup);
-
     EndTemporaryMemory(RenderMemory);
-
-#if 0
-    if(!HeroesExist && QuitRequested)
-    {
-        Memory->QuitRequested = true;
-    }
-#endif
 
     CheckArena(&GameState->ModeArena);
     CheckArena(&TranState->TranArena);

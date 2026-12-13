@@ -7,6 +7,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "config.h"
+
 #ifdef __cplusplus
 CExternStart
 #endif
@@ -382,6 +384,10 @@ typedef GAME_UPDATE_AND_RENDER(game_update_and_render);
 // measuring it or asking about it etc...
 #define GAME_GET_SOUND_SAMPLES(name) void name(game_memory *Memory, game_sound_output_buffer *SoundBuffer)
 typedef GAME_GET_SOUND_SAMPLES(game_get_sound_samples);
+
+#ifdef __cplusplus
+CExternEnd
+#endif
 
 #include "ruinenglass_debug_interface.h"
 
