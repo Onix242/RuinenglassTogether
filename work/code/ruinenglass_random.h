@@ -147,14 +147,24 @@ RandomUnilateralAlt(random_series *Series)
     return(Result);
 }
 
+// RESOURCE(): https://stackoverflow.com/questions/2106503/pseudorandom-number-generator-exponential-distribution
+// TODO(chowie): Double check this is correct
+// NOTE(chowie): Not uniform!
+internal f32
+RandomExpUnilateral(random_series *Series, f32 Rate)
+{
+    f32 Result = Log((1.0f - RandomUnilateral(Series))/(-Rate));
+    return(Result);
+}
+
 // RESOURCE: https://github.com/apple/swift/pull/39143
 // NOTE(chowie): Lemire Uniform [0, n). No divisions, branchless
 // NOTE(chowie): Backstep amount PCG32Backstep(&PCG, 2). Unlike most other functions are 1
 internal u32
-RandomBounds(random_series *Series, u32 Bounds)
+RandomBounds(random_series *Series, u32 Max)
 {
-    u64 A = (u64)Bounds*PCG32Next(Series);
-    u64 B = (u32)A + (((u64)Bounds*PCG32Next(Series)) >> 32);
+    u64 A = (u64)Max*PCG32Next(Series);
+    u64 B = (u32)A + (((u64)Max*PCG32Next(Series)) >> 32);
     u32 Result = (A >> 32) + (B >> 32);
     return(Result);
 }
@@ -200,13 +210,31 @@ RandomBetween(random_series *Series, v2 Range)
     return(Result);
 }
 
-// RESOURCE(): https://stackoverflow.com/questions/2106503/pseudorandom-number-generator-exponential-distribution
-// TODO(chowie): Double check this is correct
-// NOTE(chowie): Not uniform!
-internal f32
-RandomExpUnilateral(random_series *Series, f32 Rate)
+// TODO(chowie): Larger memory window (passed as an array), 2 or 4
+// indexes of storage?
+internal u32
+RandomBoundsNoRepeat1(random_series *Series, u32 Max, u32 Count)
 {
-    f32 Result = Log((1.0f - RandomUnilateral(Series))/(-Rate));
+    u32 Result = 0;
+    u32 PrevIndex = Count;
+    do
+    {
+        Result = RandomBounds(Series, Max);
+    } while(PrevIndex == Result);
+
+    return(Result);
+}
+
+internal u32
+RandomBetweenNoRepeat1(random_series *Series, v2u Range, u32 Count)
+{
+    u32 Result = 0;
+    u32 PrevIndex = Count;
+    do
+    {
+        Result = RandomBetween(Series, Range);
+    } while(PrevIndex == Result);
+
     return(Result);
 }
 

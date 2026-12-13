@@ -7,6 +7,7 @@
    $Notice: $
    ======================================================================== */
 
+// TODO: Ideally separate from debug + UI
 struct debug_state;
 
 enum debug_text_op
@@ -39,6 +40,7 @@ enum debug_interaction_type
     DebugInteraction_SetU32, // STUDY: Setting type event to change on the fly
     DebugInteraction_SetPointer,
 };
+
 struct debug_interaction
 {
     debug_id ID;

@@ -760,8 +760,8 @@ PLATFORM_WORK_QUEUE_CALLBACK(DoWorldSim)
 }
 
 internal b32
-UpdateAndRenderWorld(game_state *GameState, world_mode *WorldMode, tran_state *TranState,
-                     game_input *Input, render_group *RenderGroup, v2s WinDim)
+UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s WinDim,
+                         game_input *Input, world_mode *WorldMode)
 {
     TIMED_FUNCTION();
 
@@ -951,7 +951,7 @@ UpdateAndRenderWorld(game_state *GameState, world_mode *WorldMode, tran_state *T
 
     if(!HeroesExist)
     {
-        PlayTitleScreen(GameState, TranState);
+        PlayMainMenuMode(GameState, TranState);
     }
 
     b32 Result = false;

@@ -29,9 +29,13 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     game_state *GameState = Memory->GameState;
     tran_state *TranState = Memory->TranState;
 
-    memory_arena *ModeArena  = &GameState->ModeArena;
-    memory_arena *AudioArena = &GameState->AudioArena;
-    memory_arena *TranArena  = &TranState->TranArena;
+    foreach(u32, ArenaIndex, GameState->E)
+    {
+        memory_arena *Arena = GameState->E + ArenaIndex;
+        Arena = &GameState->E[ArenaIndex];
+    }
+
+    memory_arena *TranArena = &TranState->TranArena;
 
     Input->dtForFrame *= Global_Timestep_Percentage / 100.0f;
 
@@ -43,7 +47,7 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     GlobalDebugTable = Memory->DebugTable;
     DebugGlobalMemory = Memory;
 
-    DebugList(ModeArena, AudioArena, TranArena);
+    DebugList(&GameState->ModeArena, &GameState->AudioArena, TranArena);
 #endif
 
     //
@@ -52,7 +56,7 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 
     if(!GameState)
     {
-        // COULDDO: Should GameArena be used in more places?
+            // COULDDO: Should GameArena be used in more places?
         GameState = Memory->GameState = BootstrapPushStruct(game_state, GameArena);
         InitialiseAudioState(&GameState->AudioState, &GameState->AudioArena);
     }
@@ -96,20 +100,6 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 #endif
 
-    if(GameState->GameMode == GameMode_None)
-    {
-        PlayTitleScreen(GameState, TranState);
-        //PlayIntroCutscene(GameState, TranState);
-
-        // NOTE: Jumps straight to game
-#if 1
-        // NOTE: Overwrites input with start - as if some person pushed start
-        game_controller_input *Controller = GetController(Input, 0);
-        Controller->Start.EndedDown = true;
-        Controller->Start.HalfTransitionCount = 1;
-#endif
-    }
-
     b32 Rerun = false;
     do
     {
@@ -117,25 +107,31 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         {
             case GameMode_None:
             {
-                // PlayIntroCutscene(GameState, TranState);
-                // PlayTitleScreen(GameState, TranState);
+                PlayBrandingMode(GameState, TranState);
             } break;
 
-            case GameMode_TitleScreen:
+            case GameMode_MainMenu:
             {
-                Rerun = UpdateAndRenderTitleScreen(GameState, TranState, RenderGroup, RenderCommands->Dim,
-                                                   Input, GameState->TitleScreen);
+                Rerun = UpdateAndRenderMainMenuMode(GameState, TranState, RenderGroup, RenderCommands->Dim,
+                                                    Input, GameState->MainMenuMode);
             } break;
 
-            case GameMode_Cutscene:
+            case GameMode_Settings:
             {
-                Rerun = UpdateAndRenderCutscene(GameState, TranState, RenderGroup, RenderCommands->Dim,
-                                                Input, GameState->Cutscene);
+                Rerun = UpdateAndRenderSettingsMode(GameState, TranState, RenderGroup, RenderCommands->Dim,
+                                                    Input, GameState->SettingsMode);
+            } break;
+
+            case GameMode_Branding:
+            {
+                Rerun = UpdateAndRenderBrandingMode(GameState, TranState, RenderGroup, RenderCommands->Dim,
+                                                    Input, GameState->BrandingMode);
             } break;
 
             case GameMode_World:
             {
-                Rerun = UpdateAndRenderWorld(GameState, GameState->WorldMode, TranState, Input, RenderGroup, RenderCommands->Dim);
+                Rerun = UpdateAndRenderWorldMode(GameState, TranState, RenderGroup, RenderCommands->Dim,
+                                                 Input, GameState->WorldMode);
             } break;
 
             InvalidDefaultCase;

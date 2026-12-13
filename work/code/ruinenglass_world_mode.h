@@ -53,8 +53,6 @@ struct world_mode
 
     v3 DebugCameraControls;
     v3 CameraControls;
-
-    b32 ExitToTitle;
 };
 
 struct world_sim
