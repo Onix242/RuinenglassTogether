@@ -6,86 +6,19 @@
    $Notice: $
    ======================================================================== */
 
+// TODO: Make core_ruinenglass truly portable and combine types.h into core_
+#include "ruinenglass_types.h"
+#include "platform_ruinenglass.h"
 #include "core_ruinenglass.h"
-#include "ruinenglass_renderer.cpp"
-#include "ruinenglass_asset.cpp"
-#include "ruinenglass_audio.cpp"
-#include "ruinenglass_world.cpp"
-#include "ruinenglass_particles.cpp"
-#include "ruinenglass_sim_region.cpp"
-#include "ruinenglass_brain.cpp"
-#include "ruinenglass_entity.cpp"
-#include "ruinenglass_world_mode.cpp"
-//#Include "ruinenglass_meta.cpp"
+
+#include "ruinenglass_game_mode.cpp"
 #include "ruinenglass_meta_scene.cpp"
 
-// NOTE: Begin farming off tasks
-internal task_with_memory *
-BeginTaskWithMemory(tran_state *TranState, b32 DependsOnGameMode)
-{
-    task_with_memory *FoundTask = 0;
-    foreach(u32, TaskIndex, TranState->Tasks)
-    {
-        task_with_memory *Task = TranState->Tasks + TaskIndex;
-        if(!Task->BeingUsed)
-        {
-            FoundTask = Task;
-            Task->BeingUsed = true;
-            Task->DependsOnGameMode = DependsOnGameMode;
-            Task->MemoryFlush = BeginTemporaryMemory(&Task->Arena);
-            break;
-        }
-    }
-
-    return(FoundTask);
-}
-
-// NOTE: Assured that you have tasks
-internal void
-EndTaskWithMemory(task_with_memory *Task)
-{
-    EndTemporaryMemory(Task->MemoryFlush);
-
-    CompletePreviousWritesBeforeFutureWrites;
-    Task->BeingUsed = false;
-}
-
-internal game_assets *
-DEBUGGetGameAssets(game_memory *Memory)
-{
-    game_assets *Assets = 0;
-
-    tran_state *TranState = Memory->TranState;
-    if(TranState)
-    {
-        Assets = TranState->Assets;
-    }
-
-    return(Assets);
-}
-
-internal void
-SetGameMode(game_state *GameState, tran_state *TranState, game_mode GameMode)
-{
-    b32 NeedToWait = false;
-    foreach(u32, TaskIndex, TranState->Tasks)
-    {
-        NeedToWait = (NeedToWait || TranState->Tasks[TaskIndex].DependsOnGameMode);
-    }
-    if(NeedToWait)
-    {
-        Platform.CompleteAllWork(TranState->LowPriorityQueue);
-    }
-    Clear(&GameState->ModeArena);
-    GameState->GameMode = GameMode;
-}
-
+platform_api Platform;
 #if BUILD_INTERNAL
 debug_table *GlobalDebugTable;
 game_memory *DebugGlobalMemory;
 #endif
-
-platform_api Platform;
 
 extern "C"
 GAME_UPDATE_AND_RENDER(GameUpdateAndRender)

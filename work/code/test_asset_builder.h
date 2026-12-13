@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <memory.h>
-#include "ruinenglass_platform.h"
+#include "platform_ruinenglass.h"
 #include "ruinenglass_file_formats.h"
 #include "ruinenglass_intrinsics.h"
 #include "ruinenglass_math.h"

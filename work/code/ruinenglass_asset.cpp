@@ -6,6 +6,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "ruinenglass_asset.h"
+
 /*
   NOTE: The handmade asset system was made for reading files off the
   drive that are packed by an offline asset packer that follows the

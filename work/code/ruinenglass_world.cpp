@@ -6,6 +6,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "ruinenglass_world.h"
+
 // TODO: Think about what the real safe margin is
 #define TILE_CHUNK_SAFE_MARGIN (INT32_MAX/64)
 #define TILES_PER_CHUNK 8
