@@ -12,7 +12,7 @@
 #include "core_ruinenglass.h"
 
 #include "ruinenglass_game_mode.cpp"
-#include "ruinenglass_meta_scene.cpp"
+#include "ruinenglass_meta_mode.cpp"
 
 platform_api Platform;
 #if BUILD_INTERNAL
