@@ -105,53 +105,9 @@ PCGHash2(v2u Value)
 //
 
 // RESOURCE(): https://theartincode.stanis.me/008-djb2/
-#define DJB2HASH_MAGICNUMBER 5381
-
-internal u32
-DJB2Hash(char Scan)
-{
-    u32 Result = ((DJB2HASH_MAGICNUMBER << 5) + DJB2HASH_MAGICNUMBER) + Scan;
-    return(Result);
-}
-
-internal u32
-DJB2Hash(char *s)
-{
-    u32 Result = 0;
-    for(char *Scan = s;
-        *Scan;
-        ++Scan)
-    {
-        Result = ((DJB2HASH_MAGICNUMBER << 5) + DJB2HASH_MAGICNUMBER) + *Scan;
-    }
-
-    return(Result);
-}
-
-// NOTE(chowie): Compact implementation that balances processor cache usage against speed.
-// RESOURCE(schelling): https://github.com/schellingb/ZIPValidateCRC/blob/main/ZIPValidateCRC.cpp
-// RESOURCE(karl malbrain): http://www.geocities.ws/malbrain/
-global u32 CRC32Table[16] = { 0, 0x1db71064, 0x3b6e20c8, 0x26d930ac, 0x76dc4190, 0x6b6b51f4, 0x4db26158, 0x5005713c, 0xedb88320, 0xf00f9344, 0xd6d6a3e8, 0xcb61b38c, 0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c };
-internal u32
-CRC32(void *Data, umm Size)
-{
-    u32 Result = (u32)~(u32)0;
-    for(u8 CRCIndex = 0, *Base = (u8 *)Data;
-        Size--;
-        )
-    {
-        CRCIndex = *Base++;
-        Result = (Result >> 4) ^ CRC32Table[(Result & 0xF) ^ (CRCIndex & 0xF)];
-        Result = (Result >> 4) ^ CRC32Table[(Result & 0xF) ^ (CRCIndex >> 4)];
-    }
-    return(~Result);
-}
-
-
-// RESOURCE(): https://theartincode.stanis.me/008-djb2/
 // RESOURCE(): https://cowboyprogramming.com/2007/01/04/practical-hash-ids/
 // RESOURCE(): https://randygaul.github.io/data-structures/architecture/hash/2015/12/11/Preprocessed-Strings-for-Asset-IDs.html
-// TODO(chowie): Try preprocessing step on strings to be made as hash
+// COULDDO(chowie): Try preprocessing step on strings to be made as hash
 
 // NOTE(from randygaul): This allows to hash a prefix string, and then
 // feed the result off to hash the suffix. Mick explains this in his
@@ -174,45 +130,60 @@ CRC32(void *Data, umm Size)
 // COULDDO(chowie): Integer hashed strings when assets are "locked for
 // release" and store important strings in a debug table.
 
+// RESOURCE(): https://theartincode.stanis.me/008-djb2/
 #define DJB2HASH_MAGICNUMBER 5381
 
+internal u32
+DJB2Hash(char *s)
+{
+    u32 Result = 0;
+    for(char *Scan = s;
+        *Scan;
+        ++Scan)
+    {
+        Result = ((DJB2HASH_MAGICNUMBER << 5) + DJB2HASH_MAGICNUMBER) + *Scan;
+    }
+
+    return(Result);
+}
+
 // COULDDO(chowie): Do I care enough to support case-sensitive hash? (Remove ToLower)
-inline u32
-DJB2NestedHash(u32 Prefix, char Suffix)
+internal u32
+DJB2Hash(u32 Prefix, char Suffix)
 {
     ToLower(Suffix);
     u32 Result = ((Prefix << 5) + Prefix) + Suffix;
     return(Result);
 }
 
-inline u32
-DJB2NestedHash(char Suffix)
+internal u32
+DJB2Hash(char Suffix)
 {
-    u32 Result = DJB2NestedHash(DJB2HASH_MAGICNUMBER, Suffix);
+    u32 Result = DJB2Hash(DJB2HASH_MAGICNUMBER, Suffix);
     return(Result);
 }
 
 // COULDDO(chowie): Is prefix or infix function possible?
 
 // IMPORTANT(chowie): Case-insensitive hash by default
-inline u32
-DJB2NestedHash(u32 Prefix, char *Suffix)
+internal u32
+DJB2Hash(u32 Prefix, char *Suffix)
 {
     u32 Result = Prefix;
     for(char *Scan = Suffix;
         *Scan;
         Scan++)
     {
-        Result = DJB2NestedHash(Result, *Scan);
+        Result = DJB2Hash(Result, *Scan);
     }
 
     return(Result);
 }
 
-inline u32
+internal u32
 DJB2NestedHash(char *Suffix)
 {
-    u32 Result = DJB2NestedHash(DJB2HASH_MAGICNUMBER, Suffix);
+    u32 Result = DJB2Hash(DJB2HASH_MAGICNUMBER, Suffix);
     return(Result);
 }
 

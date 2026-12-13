@@ -580,6 +580,7 @@ StringCreateFromStringZ(memory_arena *Arena, umm Count, u8 *StringZ)
 // RESOURCE(green): https://chrisgreendevelopmentblog.wordpress.com/2024/10/03/approaches-for-efficient-unique-symbols-in-c/
 //
 
+#define RADIX40_MAX_STRING_SIZE 12
 // COULDDO(chowie): Add "@"?
 // IMPORTANT(chowie): API works under assumption of Radix40ToAscii[],
 // convert between custom formats e.g. ConlangRadix40ToAscii[]
@@ -681,7 +682,7 @@ ToRadix40(u8 c)
 internal u64
 ToRadix40(string String)
 {
-    Assert(String.Size <= 12);
+    Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
 
     u64 Result = 0;
     for(u8 *Scan = String.Data;
@@ -712,8 +713,8 @@ ToRadix40(u64 Prefix, string Suffix)
 internal u64
 ToRadix40Range(string String, umm Start = 0, umm End = 0)
 {
-    Assert(End <= 12);
-    Assert(AbsDifferenceClampAboveZero((u32)Start, (u32)End) <= 12);
+    Assert(End <= RADIX40_MAX_STRING_SIZE);
+    Assert(AbsDifferenceClampAboveZero((u32)Start, (u32)End) <= RADIX40_MAX_STRING_SIZE);
 
     u64 Result = 0;
     umm Count = 0 + Start;
@@ -730,7 +731,7 @@ ToRadix40Range(string String, umm Start = 0, umm End = 0)
 internal u64
 ToRadix40Chop(string String, umm End)
 {
-    Assert(End <= 12);
+    Assert(End <= RADIX40_MAX_STRING_SIZE);
 
     u64 Result = 0;
 
@@ -748,7 +749,7 @@ ToRadix40Chop(string String, umm End)
 internal u64
 ToRadix40Skip(string String, umm Start)
 {
-    Assert(String.Size <= 12);
+    Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
     Assert(Start <= String.Size);
 
     u64 Result = 0;
@@ -766,7 +767,7 @@ internal string
 FromRadix40(memory_arena *Arena, u64 Radix, b32 SymIndicator = false, string Ref = Radix40ToAscii)
 {
     string Result = {};
-    Result.Data = PushArray(Arena, u8, 12);
+    Result.Data = PushArray(Arena, u8, RADIX40_MAX_STRING_SIZE);
 
     *(--Result.Data) = '\0'; // TODO(chowie): Unnecessary? To remove because of pascal-style strings
     while(Radix)
