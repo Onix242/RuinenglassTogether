@@ -20,6 +20,30 @@ typedef buffer string;
 //
 
 internal b32
+IsHex(char c)
+{
+    b32 Result = (((c >= '0') && (c <= '9')) ||
+                  ((c >= 'A') && (c <= 'F')));
+    return(Result);
+}
+
+internal u32
+GetHex(char c)
+{
+    u32 Result = 0;
+    if((c >= '0') && (c <= '9'))
+    {
+        Result = c - '0';
+    }
+    else if((c >= 'A') && (c <= 'F'))
+    {
+        Result = 0xA + (c - 'A');
+    }
+
+    return(Result);
+}
+
+internal b32
 IsSlash(u8 c)
 {
     b32 Result = (c == '/' || c == '\\');

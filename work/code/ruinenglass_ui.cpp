@@ -32,32 +32,6 @@ InteractionIsHot(debug_state *DebugState, debug_interaction B)
     return(Result);
 }
 
-internal b32
-IsHex(char Char)
-{
-    b32 Result = (((Char >= '0') && (Char <= '9')) ||
-                  ((Char >= 'A') && (Char <= 'F')));
-
-    return(Result);
-}
-
-internal u32
-GetHex(char Char)
-{
-    u32 Result = 0;
-
-    if((Char >= '0') && (Char <= '9'))
-    {
-        Result = Char - '0';
-    }
-    else if((Char >= 'A') && (Char <= 'F'))
-    {
-        Result = 0xA + (Char - 'A');
-    }
-
-    return(Result);
-}
-
 // TODO: CASEY thinks the highlighting by hexcodes is ridiculous
 // NOTE: Text should go through here!
 internal rect2

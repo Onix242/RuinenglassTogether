@@ -75,8 +75,9 @@ enum game_mode
 {
     GameMode_None,
 
-    GameMode_TitleScreen,
-    GameMode_Cutscene,
+    GameMode_MainMenu,
+    GameMode_Settings,
+    GameMode_Branding,
     GameMode_World,
 };
 
@@ -84,8 +85,11 @@ struct game_state
 {
     memory_arena GameArena;
 
-    memory_arena ModeArena; // NOTE: Something that tracks with the game is where the particle system belongs!
-    memory_arena AudioArena; // TODO: Move into audio system proper
+    FIELD_ARRAY(memory_arena,
+    {
+        memory_arena ModeArena; // NOTE: Something that tracks with the game is where the particle system belongs!
+        memory_arena AudioArena; // TODO: Move into audio system proper
+    });
 
     controlled_hero ControlledHeroes[MAX_CONTROLLER_COUNT];
     //controlled_hero ControlledHeroes[ArrayCount(((game_input *)0)->Controllers)];
@@ -104,8 +108,9 @@ struct game_state
     game_mode GameMode;
     union
     {
-        game_mode_title_screen *TitleScreen;
-        game_mode_cutscene *Cutscene;
+        main_menu_mode *MainMenuMode;
+        settings_mode *SettingsMode;
+        branding_mode *BrandingMode;
         world_mode *WorldMode;
     };
 };

@@ -24,6 +24,7 @@ SetGameMode(game_state *GameState, tran_state *TranState, game_mode GameMode)
     GameState->GameMode = GameMode;
 }
 
+// COULDDO: Move this somewhere else?
 // NOTE: Begin farming off tasks
 internal task_with_memory *
 BeginTaskWithMemory(tran_state *TranState, b32 DependsOnGameMode)

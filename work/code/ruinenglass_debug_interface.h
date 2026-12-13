@@ -332,9 +332,7 @@ DebugList(memory_arena *ModeArena, memory_arena *AudioArena, memory_arena *TranA
     {
         DEBUG_DATA_BLOCK("Memory");
         DEBUG_VALUE(ModeArena);
-
         DEBUG_VALUE(AudioArena);
-
         DEBUG_VALUE(TranArena);
     }
 }

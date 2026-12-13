@@ -8,29 +8,27 @@
 
 #include "ruinenglass_meta_mode.h"
 
-internal void
-PlayIntroCutscene(game_state *GameState, tran_state *TranState)
+internal b32
+CheckForMetaInput(game_state *GameState, tran_state *TranState, game_input *Input)
 {
-    SetGameMode(GameState, TranState, GameMode_Cutscene);
+    b32 Result = false;
+    foreach(u32, ControllerIndex, Input->Controllers)
+    {
+        game_controller_input *Controller = GetController(Input, ControllerIndex);
+        if(WentDown(Controller->Back))
+        {
+            Input->QuitRequested = true;
+            break;
+        }
+        else if(WentDown(Controller->Start))
+        {
+            PlayWorld(GameState, TranState);
+            Result = true;
+            break;
+        }
+    }
 
-    game_mode_cutscene *Result = PushStruct(&GameState->ModeArena, game_mode_cutscene);
-
-    Result->ID = CutsceneID_Intro;
-    Result->t = 0;
-
-    GameState->Cutscene = Result;
-}
-
-internal void
-PlayTitleScreen(game_state *GameState, tran_state *TranState)
-{
-    SetGameMode(GameState, TranState, GameMode_TitleScreen);
-
-    game_mode_title_screen *Result = PushStruct(&GameState->ModeArena, game_mode_title_screen);
-
-    Result->t = 0;
-
-    GameState->TitleScreen = Result;
+    return(Result);
 }
 
 #define CUTSCENE_WARMUP_SECONDS 2.0f
@@ -261,9 +259,10 @@ global cutscene Cutscenes[] =
     {Len(IntroCutscene), IntroCutscene},
 };
 
+// COULDDO: Switch to this over "RenderLayeredScene()"?
 internal b32
 RenderCutsceneAtTime(game_assets *Assets, render_group *RenderGroup, v2s Dim,
-                     game_mode_cutscene *Cutscene, f32 tCutscene)
+                     branding_mode *Cutscene, f32 tCutscene)
 {
     b32 CutsceneStillRunning = false;
 
@@ -291,84 +290,116 @@ RenderCutsceneAtTime(game_assets *Assets, render_group *RenderGroup, v2s Dim,
     return(CutsceneStillRunning);
 }
 
-internal b32
-CheckForMetaInput(game_state *GameState, tran_state *TranState, game_input *Input)
-{
-    b32 Result = false;
-    foreach(u32, ControllerIndex, Input->Controllers)
-    {
-        game_controller_input *Controller = GetController(Input, ControllerIndex);
-        if(WentDown(Controller->Back))
-        {
-            Input->QuitRequested = true;
-            break;
-        }
-        else if(WentDown(Controller->Start))
-        {
-            PlayWorld(GameState, TranState);
-            Result = true;
-            break;
-        }
-    }
+//
+// Init Screens
+//
 
-    return(Result);
+internal void
+PlayMainMenuMode(game_state *GameState, tran_state *TranState)
+{
+    SetGameMode(GameState, TranState, GameMode_MainMenu);
+
+    main_menu_mode *Result = PushStruct(&GameState->ModeArena, main_menu_mode);
+
+    Result->Carousel.t = 0;
+    Result->Carousel.Index = 5;
+
+    GameState->MainMenuMode = Result;
+}
+
+internal void
+PlaySettingsMode(game_state *GameState, tran_state *TranState)
+{
+    SetGameMode(GameState, TranState, GameMode_Settings);
+
+    settings_mode *Result = PushStruct(&GameState->ModeArena, settings_mode);
+
+    Result->t = 0;
+
+    GameState->SettingsMode = Result;
+}
+
+internal void
+PlayBrandingMode(game_state *GameState, tran_state *TranState)
+{
+    SetGameMode(GameState, TranState, GameMode_Branding);
+
+    branding_mode *Result = PushStruct(&GameState->ModeArena, branding_mode);
+
+    Result->ID = CutsceneID_Intro;
+    Result->t = 0;
+
+    GameState->BrandingMode = Result;
 }
 
 internal b32
-UpdateAndRenderTitleScreen(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s Dim,
-                           game_input *Input, game_mode_title_screen *TitleScreen)
-{
-    game_assets *Asssets = TranState->Assets;
-
-    b32 Result = CheckForMetaInput(GameState, TranState, Input);
-    if(!Result)
-    {
-        Clear(RenderGroup, V4(0.25f, 0.25f, 0.25f, 0.0f));
-
-        // TODO: Add title screen UI here
-//        char Text[256];
-//        FormatString(sizeof(Text), Text, "Start Game");
-//        BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
-
-        if(TitleScreen->t > 10.0f)
-        {
-            PlayIntroCutscene(GameState, TranState);
-        }
-        else
-        {
-            TitleScreen->t += Input->dtForFrame;
-        }
-    }
-
-    return(Result);
-}
-
-internal b32
-UpdateAndRenderCutscene(game_state *GameState, tran_state *TranState, render_group *RenderGroup,
-                        v2s Dim, game_input *Input, game_mode_cutscene *Cutscene)
+UpdateAndRenderMainMenuMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s Dim,
+                            game_input *Input, main_menu_mode *MainMenu)
 {
     game_assets *Assets = TranState->Assets;
 
     b32 Result = CheckForMetaInput(GameState, TranState, Input);
     if(!Result)
     {
-        // NOTE: Prefetch if render group is passed 0!
-        RenderCutsceneAtTime(Assets, 0, Dim, Cutscene, Cutscene->t + CUTSCENE_WARMUP_SECONDS);
-        b32 CutsceneStillRunning = RenderCutsceneAtTime(Assets, RenderGroup, Dim, Cutscene, Cutscene->t);
-        /*
-        if(CutsceneStillRunning)
+        // TODO: Add main menu UI text here
+//        char Text[256];
+//        FormatString(sizeof(Text), Text, "Start Game");
+//        BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
+
+        // TODO: When polishing, use RandomBoundsNoRepeat1
+        // with Len() of all possible images!
+        image_carousel Carousel = ImageCarouselTimerBetween(MainMenu->Carousel, &MainMenu->Series,
+                                                            V2U(1, 6), 10.0f, Input->dtForFrame);
+        MainMenu->Carousel = Carousel;
+
+        RenderLayeredScene(Assets, RenderGroup, Dim, &IntroCutscene[MainMenu->Carousel.Index], 1);
+    }
+
+    return(Result);
+}
+
+// TODO: Connect config.h?
+internal b32
+UpdateAndRenderSettingsMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s Dim,
+                            game_input *Input, settings_mode *Settings)
+{
+    game_assets *Assets = TranState->Assets;
+
+    b32 Result = CheckForMetaInput(GameState, TranState, Input);
+    if(!Result)
+    {
+        Clear(RenderGroup, V4(0.5f, 0.5f, 0.5f, 0));
+
+        // TODO: Add settings screen UI here
+//        char Text[256];
+//        FormatString(sizeof(Text), Text, "Start Game");
+//        BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
+
+        Settings->t += Input->dtForFrame;
+    }
+
+    return(Result);
+}
+
+internal b32
+UpdateAndRenderBrandingMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup,
+                              v2s Dim, game_input *Input, branding_mode *Branding)
+{
+    game_assets *Assets = TranState->Assets;
+
+    b32 Result = CheckForMetaInput(GameState, TranState, Input);
+    if(!Result)
+    {
+        if(Branding->t > 3.0f)
         {
-            Cutscene->t = 0.0f;
-        }
-        */
-        if(CutsceneStillRunning)
-        {
-            Cutscene->t += Input->dtForFrame;
+            PlayMainMenuMode(GameState, TranState);
         }
         else
         {
-            PlayTitleScreen(GameState, TranState);
+            Branding->t += Input->dtForFrame;
         }
+
+        RenderLayeredScene(Assets, RenderGroup, Dim, &IntroCutscene[0], 1);
     }
 
     return(Result);
