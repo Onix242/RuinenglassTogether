@@ -54,7 +54,7 @@ internal void EndTaskWithMemory(task_with_memory *Task);
 #include "ruinenglass_sim_region.cpp"
 #include "ruinenglass_entity.cpp"
 
-#include "ruinenglass_meta_scene.h"
+#include "ruinenglass_meta_mode.h"
 
 // NOTE: These are the controller requests for simulation
 struct controlled_hero
@@ -122,7 +122,7 @@ internal void SetGameMode(game_state *GameState, tran_state *TranState, game_mod
 
 #include "ruinenglass_brain.cpp"
 #include "ruinenglass_world_mode.cpp"
-// #Include "ruinenglass_meta.cpp"
+// #Include "ruinenglass_debug_preprocessor.cpp"
 
 #define RUINENGLASS_GAME_MODE_H
 #endif

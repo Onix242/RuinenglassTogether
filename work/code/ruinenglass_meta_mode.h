@@ -1,4 +1,4 @@
-#if !defined(RUINENGLASS_META_SCENE_H)
+#if !defined(RUINENGLASS_META_MODE_H)
 /* ========================================================================
    $File: $
    $Date: $
@@ -58,5 +58,5 @@ struct tran_state;
 internal void PlayIntroCutscene(game_state *GameState, tran_state *TranState);
 internal void PlayTitleScreen(game_state *GameState, tran_state *TranState);
 
-#define RUINENGLASS_META_SCENE_H
+#define RUINENGLASS_META_MODE_H
 #endif

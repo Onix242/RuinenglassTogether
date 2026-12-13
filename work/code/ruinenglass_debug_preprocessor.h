@@ -1,4 +1,4 @@
-#if !defined(RUINENGLASS_META_H)
+#if !defined(RUINENGLASS_DEBUG_PREPROCESSOR_H)
 /* ========================================================================
    $File: $
    $Date: $
@@ -43,5 +43,5 @@ struct member_definition
     u32 Offset;
 };
 
-#define RUINENGLASS_META_H
+#define RUINENGLASS_DEBUG_PREPROCESSOR_H
 #endif

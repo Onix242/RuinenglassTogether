@@ -6,7 +6,7 @@
    $Notice: $
    ======================================================================== */
 
-#include "ruinenglass_meta_scene.h"
+#include "ruinenglass_meta_mode.h"
 
 #define CUTSCENE_WARMUP_SECONDS 2.0f
 
