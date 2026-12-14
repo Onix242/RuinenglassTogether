@@ -52,7 +52,7 @@ global b32 GlobalPause;
 global b32 DEBUGGlobalShowCursor;
 global WINDOWPLACEMENT GlobalWindowPosition = {sizeof(GlobalWindowPosition)};
 
-#include "win32_ruinenglass.h"
+#include "win32_target_ruinenglass.h"
 global win32_state GlobalWin32State;
 
 #include "win32_ruinenglass_debug_replay.cpp"
