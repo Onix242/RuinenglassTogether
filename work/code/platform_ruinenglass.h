@@ -120,8 +120,12 @@ typedef struct game_button_state
 typedef struct game_controller_input
 {
     b32 IsConnected;
-    b32 IsAnalog;    
-    v2 StickAverage;
+    b32 IsAnalog;
+    b32 IsVibration;
+    v2 LStickAverage;
+    v2 RStickAverage;
+    f32 LTriggerAverage;
+    f32 RTriggerAverage;
 
     FIELD_ARRAY(game_button_state,
     {
@@ -130,6 +134,11 @@ typedef struct game_controller_input
         game_button_state MoveLeft;
         game_button_state MoveRight;
 
+        game_button_state LookUp;
+        game_button_state LookDown;
+        game_button_state LookLeft;
+        game_button_state LookRight;
+
         game_button_state ActionUp;
         game_button_state ActionDown;
         game_button_state ActionLeft;
@@ -137,6 +146,9 @@ typedef struct game_controller_input
 
         game_button_state LeftShoulder;
         game_button_state RightShoulder;
+
+        game_button_state LeftTrigger;
+        game_button_state RightTrigger;
 
         game_button_state Back;
         game_button_state Start;
