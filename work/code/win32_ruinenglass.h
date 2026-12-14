@@ -264,5 +264,77 @@ Win32InitDSound(HWND Window, s32 SamplesPerSecond, s32 BufferSize)
     }
 }
 
+//
+//
+//
+
+internal v2s
+Win32GetWinDim(HWND Window)
+{
+    RECT ClientRect;
+    GetClientRect(Window, &ClientRect);
+
+    v2s Result =
+    {
+        ClientRect.right - ClientRect.left,
+        ClientRect.bottom - ClientRect.top,
+    };
+
+    return(Result);
+}
+
+internal LARGE_INTEGER
+Win32GetWallClock(void)
+{
+    LARGE_INTEGER Result;
+    QueryPerformanceCounter(&Result);
+    return(Result);
+}
+
+internal f32
+Win32GetSecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End)
+{
+    f32 Result = ((f32)(End.QuadPart - Start.QuadPart) / (f32)GlobalPerfCountFrequency);
+    return(Result);
+}
+
+internal void
+Win32ProcessKeyboardMessage(game_button_state *NewState, b32 IsDown)
+{
+    if(NewState->EndedDown != IsDown)
+    {
+        // NOTE: Because of switching windows / apps, industrial strength will be later
+        NewState->EndedDown = IsDown;
+        ++NewState->HalfTransitionCount;
+    }
+}
+
+internal DWORD
+GetWindowRefreshHz(HWND Window)
+{
+    HMONITOR Monitor = MonitorFromWindow(Window, MONITOR_DEFAULTTONEAREST);
+
+    MONITORINFOEXW Info = {};
+    Info.cbSize = sizeof(Info);
+    if(!GetMonitorInfoW(Monitor, &Info))
+    {
+        return 0;
+    }
+
+    s32 Result = 0;
+    DEVMODEW DevMode = {};
+    DevMode.dmSize = sizeof(DevMode);
+    if(EnumDisplaySettingsW(Info.szDevice, ENUM_CURRENT_SETTINGS, &DevMode))
+    {
+        Result = DevMode.dmDisplayFrequency;
+    }
+
+    return(Result);
+}
+
+//
+//
+//
+
 #define WIN32_RUINENGLASS_H
 #endif

@@ -2205,44 +2205,47 @@ AspectRatioFit(v2s RenderDim, v2s WinDim)
 {
     rect2i Result = {};
 
+#if 0
     f32 OptimalWindowWidth = (f32)WinDim.Height * ((f32)RenderDim.Width / (f32)RenderDim.Height);
     f32 OptimalWindowHeight = (f32)WinDim.Width * ((f32)RenderDim.Height / (f32)RenderDim.Width);
-
+ 
     Result.Min = {};
     Result.Max.x = RoundF32ToS32(OptimalWindowWidth);
     Result.Max.y = RoundF32ToS32(OptimalWindowHeight);
-
-#if 0
-    if((RenderWidth > 0) &&
-       (RenderHeight > 0) &&
-       (WindowWidth > 0) &&
-       (WindowHeight > 0))
+#else
+    if((RenderDim.Width > 0) &&
+       (RenderDim.Height > 0) &&
+       (WinDim.Width > 0) &&
+       (WinDim.Height > 0))
     {
-        if(OptimalWindowWidth > (f32)WindowWidth)
+        f32 OptimalWindowWidth = (f32)WinDim.Height * ((f32)RenderDim.Width / (f32)RenderDim.Height);
+        f32 OptimalWindowHeight = (f32)WinDim.Width * ((f32)RenderDim.Height / (f32)RenderDim.Width);
+
+        if(OptimalWindowWidth > (f32)WinDim.Width)
         {
             // NOTE: Width-constrained display - top and bottom black bars
-            Result.MinX = 0;
-            Result.MaxX = WindowWidth;
+            Result.Min.x = 0;
+            Result.Max.x = WinDim.Width;
 
-            f32 Empty = WindowHeight - OptimalWindowHeight;
-            s32 HalfEmpty = RoundF32ToS32(0.5f*Empty); // NOTE: Rounding to not be on a bogus boundary
+            f32 Empty = (f32)WinDim.Height - OptimalWindowHeight;
+            s32 HalfEmpty = RoundF32ToS32(0.5f*Empty);
             s32 UseHeight = RoundF32ToS32(OptimalWindowHeight);
 
-            Result.MinY = HalfEmpty;
-            Result.MaxY = Result.MinY + UseHeight;
+            Result.Min.y = HalfEmpty;
+            Result.Max.y = Result.Min.y + UseHeight;
         }
         else
         {
             // NOTE: Height-constrained display - left and right black bars
-            Result.MinY = 0;
-            Result.MaxY = WindowHeight;
+            Result.Min.y = 0;
+            Result.Max.y = WinDim.Height;
 
-            f32 Empty = WindowWidth - OptimalWindowWidth;
-            s32 HalfEmpty = RoundF32ToS32(0.5f*Empty); // NOTE: Rounding to not be on a bogus boundary
+            f32 Empty = (f32)WinDim.Width - OptimalWindowWidth;
+            s32 HalfEmpty = RoundF32ToS32(0.5f*Empty);
             s32 UseWidth = RoundF32ToS32(OptimalWindowWidth);
 
-            Result.MinX = HalfEmpty;
-            Result.MaxX = Result.MinX + UseWidth;
+            Result.Min.x = HalfEmpty;
+            Result.Max.x = Result.Min.x + UseWidth;
         }
     }
 #endif

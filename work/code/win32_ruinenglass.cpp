@@ -26,6 +26,13 @@
 #include "platform_ruinenglass.h"
 #include "core_ruinenglass.h"
 
+platform_api Platform;
+
+#if BUILD_INTERNAL
+global debug_table GlobalDebugTable_;
+debug_table *GlobalDebugTable = &GlobalDebugTable_;
+#endif
+
 // TODO: Remove DirectSound (dsound) lib to enable #LEAN_AND_MEAN
 // #define WIN32_LEAN_AND_MEAN
 #define VC_EXTRA_LEAN
@@ -37,24 +44,21 @@
 #include <dsound.h>
 
 global LPDIRECTSOUNDBUFFER GlobalSecondaryBuffer;
-
-#include "win32_ruinenglass.h"
-
-platform_api Platform;
-
-global win32_state GlobalWin32State;
+global s64 GlobalPerfCountFrequency;
 global b32 GlobalVulkanRenderer;
 global b32 GlobalRunning;
 global s32 MouseWheelZ;
 global b32 GlobalPause;
-global s64 GlobalPerfCountFrequency;
 global b32 DEBUGGlobalShowCursor;
 global WINDOWPLACEMENT GlobalWindowPosition = {sizeof(GlobalWindowPosition)};
 
-#if BUILD_INTERNAL
-global debug_table GlobalDebugTable_;
-debug_table *GlobalDebugTable = &GlobalDebugTable_;
-#endif
+#include "win32_ruinenglass.h"
+global win32_state GlobalWin32State;
+
+#include "win32_ruinenglass_debug_replay.cpp"
+#include "win32_ruinenglass_audio.cpp"
+#include "win32_ruinenglass_file.cpp"
+#include "win32_ruinenglass_threads.cpp"
 
 //
 // TODO(chowie): Remove OpenGL
@@ -69,92 +73,8 @@ global opengl OpenGL;
 #include "win32_ruinenglass_opengl.cpp"
 
 //
-// Audio
-//
-
-internal void
-Win32ClearBuffer(win32_sound_output *SoundOutput)
-{
-    VOID *Region1;
-    DWORD Region1Size;
-    VOID *Region2;
-    DWORD Region2Size;
-    if(SUCCEEDED(GlobalSecondaryBuffer->Lock(0, SoundOutput->SecondaryBufferSize,
-                                             &Region1, &Region1Size,
-                                             &Region2, &Region2Size,
-                                             0)))
-    {
-        // TODO: Assert that Region1Size/Region2Size is valid
-        u8 *DestSample = (u8 *)Region1;
-        forN(DWORD, ByteIndex, Region1Size)
-        {
-            *DestSample++ = 0;
-        }
-        
-        DestSample = (u8 *)Region2;
-        forN(DWORD, ByteIndex, Region2Size)
-        {
-            *DestSample++ = 0;
-        }
-        
-        GlobalSecondaryBuffer->Unlock(Region1, Region1Size, Region2, Region2Size);
-    }
-}
-
-internal void
-Win32FillSoundBuffer(win32_sound_output *SoundOutput, DWORD ByteToLock, DWORD BytesToWrite,
-                     game_sound_output_buffer *SourceBuffer)
-{
-    // TODO: More strenous test!
-    VOID *Region1;
-    DWORD Region1Size;
-    VOID *Region2;
-    DWORD Region2Size;
-    if(SUCCEEDED(GlobalSecondaryBuffer->Lock(ByteToLock, BytesToWrite,
-                                             &Region1, &Region1Size,
-                                             &Region2, &Region2Size,
-                                             0)))
-    {
-        // TODO: Assert that Region1Size/Region2Size is valid
-
-        // TODO: Collapse these two loops
-        DWORD Region1SampleCount = Region1Size/SoundOutput->BytesPerSample;
-        s16 *DestSample = (s16 *)Region1;
-        s16 *SourceSample = SourceBuffer->Samples;
-        forN(DWORD, SampleIndex, Region1SampleCount)
-        {
-            *DestSample++ = *SourceSample++;
-            *DestSample++ = *SourceSample++;
-            ++SoundOutput->RunningSampleIndex;
-        }
-
-        DWORD Region2SampleCount = Region2Size/SoundOutput->BytesPerSample;
-        DestSample = (s16 *)Region2;
-        forN(DWORD, SampleIndex, Region2SampleCount)
-        {
-            *DestSample++ = *SourceSample++;
-            *DestSample++ = *SourceSample++;
-            ++SoundOutput->RunningSampleIndex;
-        }
-
-        GlobalSecondaryBuffer->Unlock(Region1, Region1Size, Region2, Region2Size);
-    }
-}
-
-//
 // External Input Processing
 //
-
-internal void
-Win32ProcessKeyboardMessage(game_button_state *NewState, b32 IsDown)
-{
-    if(NewState->EndedDown != IsDown)
-    {
-        // NOTE: Because of switching windows / apps, industrial strength will be later
-        NewState->EndedDown = IsDown;
-        ++NewState->HalfTransitionCount;
-    }
-}
 
 internal void
 Win32ProcessXInputDigitalButton(DWORD XInputButtonState,
@@ -186,705 +106,17 @@ Win32ProcessStickValue(SHORT Value, SHORT DeadZoneThreshold)
 //
 //
 
-#if BUILD_INTERNAL
-internal
-DEBUG_PLATFORM_GET_MEMORY_STATS(Win32GetMemoryStats)
-{
-    debug_platform_memory_stats Stats = {};
-
-    BeginTicketMutex(&GlobalWin32State.MemoryMutex);
-    win32_memory_block *Sentinel = &GlobalWin32State.MemorySentinel;
-    for(win32_memory_block *SourceBlock = Sentinel->Next;
-        SourceBlock != Sentinel;
-        SourceBlock = SourceBlock->Next)
-    {
-        Assert(SourceBlock->Block.Size <= U32Max); // NOTE: Could call VirtualQuery instead
-
-        ++Stats.BlockCount;
-        Stats.TotalSize += SourceBlock->Block.Size;
-        Stats.TotalUsed += SourceBlock->Block.Used;
-    }
-    EndTicketMutex(&GlobalWin32State.MemoryMutex);
-
-    return(Stats);
-}
-#endif
-
-//
-// Hot Reloading
-//
-
-// NOTE: Never use MAX_PATH in user-facing code, since it can be
-// dangerous, and lead to bad results (a truncated file path if it was
-// larger than what was passed in).
-internal void
-Win32GetEXEFileName(win32_state *State)
-{
-    DWORD SizeOfFileName = GetModuleFileNameA(0, State->EXEFileName, sizeof(State->EXEFileName));
-    string EXEString = WrapZ(State->EXEFileName);
-    State->OnePastLastEXEFileNameSlash = SkipLastSlash(EXEString);
-}
-
-internal void
-Win32BuildEXEPathFileName(win32_state *State, string FileName,
-                          int DestCount, char *Dest)
-{
-    string EXEString = WrapZ(State->EXEFileName);
-    string Chop = ChopLastSlash(EXEString);
-    CatStrings(Chop.Size + 1, (char *)Chop.Data,
-               FileName.Size, (char *)FileName.Data, DestCount, Dest);
-}
-
-internal void
-Win32GetInputFileLocation(win32_state *State, b32 InputStream,
-                          int SlotIndex, int DestCount, char *Dest)
-{
-    char Temp[64];
-    wsprintf(Temp, "loop_edit_%d_%s.hmi", SlotIndex, InputStream ? "input" : "state");
-    Win32BuildEXEPathFileName(State, WrapZ(Temp), DestCount, Dest);
-}
-
-internal FILETIME
-Win32GetLastWriteTime(char *FileName)
-{
-    FILETIME LastWriteTime = {};
-
-    WIN32_FILE_ATTRIBUTE_DATA Data;
-    if(GetFileAttributesExA(FileName, GetFileExInfoStandard, &Data))
-    {
-        LastWriteTime = Data.ftLastWriteTime;
-    }
-
-    return(LastWriteTime);
-}
-
-internal win32_game_code
-Win32LoadGameCode(string SourceDLLName, string TempDLLName, string LockFileName)
-{
-    win32_game_code Result = {};
-
-    WIN32_FILE_ATTRIBUTE_DATA Ignored;
-    if(!GetFileAttributesExA((char *)LockFileName.Data, GetFileExInfoStandard, &Ignored))
-    {
-        Result.DLLLastWriteTime = Win32GetLastWriteTime((char *)SourceDLLName.Data);
-    
-        CopyFile((char *)SourceDLLName.Data, (char *)TempDLLName.Data, FALSE);
-    
-        Result.GameCodeDLL = LoadLibraryA((char *)TempDLLName.Data);
-        if(Result.GameCodeDLL)
-        {
-            Result.UpdateAndRender = (game_update_and_render *)
-                GetProcAddress(Result.GameCodeDLL, "GameUpdateAndRender");
-
-            Result.GetSoundSamples = (game_get_sound_samples *)
-                GetProcAddress(Result.GameCodeDLL, "GameGetSoundSamples");
-
-            Result.DEBUGFrameEnd = (debug_game_frame_end *)
-                GetProcAddress(Result.GameCodeDLL, "DEBUGGameFrameEnd");
-
-            Result.IsValid = (Result.UpdateAndRender &&
-                              Result.GetSoundSamples &&
-                              Result.DEBUGFrameEnd);
-        }
-    }
-
-    if(!Result.IsValid)
-    {
-        Result.UpdateAndRender = 0;
-        Result.GetSoundSamples = 0;
-        Result.DEBUGFrameEnd = 0;
-    }
-    
-    return(Result);
-}
-
-internal void
-Win32UnloadGameCode(win32_game_code *GameCode)
-{
-    if(GameCode->GameCodeDLL)
-    {
-        FreeLibrary(GameCode->GameCodeDLL);
-        GameCode->GameCodeDLL = 0;
-    }
-
-    GameCode->IsValid = false;
-    GameCode->UpdateAndRender = 0;
-    GameCode->GetSoundSamples = 0;
-}
-
-//
-// Live Loop
-//
-
-internal void
-Win32BeginRecordingInput(win32_state *State, int InputRecordingIndex)
-{
-    //DWORD Ignored;
-    //DeviceIoControl(State->RecordingHandle, FSCTL_SET_SPARSE, 0, 0, 0, 0, &Ignored, 0);
-    // TODO: Actually helps in 2022. However, when copying directly to memory,
-    // seems like it makes hardly any difference.
-        
-    char FileName[WIN32_STATE_FILE_NAME_COUNT];
-    Win32GetInputFileLocation(State, true, InputRecordingIndex, sizeof(FileName), FileName);
-    State->RecordingHandle = CreateFileA(FileName, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
-    if(State->PlayBackHandle != INVALID_HANDLE_VALUE)
-    {
-        DWORD BytesWritten;
-
-        State->InputRecordingIndex = InputRecordingIndex;
-        win32_memory_block *Sentinel = &GlobalWin32State.MemorySentinel;
-
-        BeginTicketMutex(&GlobalWin32State.MemoryMutex);
-        for(win32_memory_block *SourceBlock = Sentinel->Next;
-            SourceBlock != Sentinel;
-            SourceBlock = SourceBlock->Next)
-        {
-            if(!(SourceBlock->Block.Flags & PlatformMemory_NotRestored))
-            {
-                win32_saved_memory_block DestBlock;
-                void *BasePointer = SourceBlock->Block.Base;
-                DestBlock.Base = (u64)BasePointer;
-                DestBlock.Size = SourceBlock->Block.Size; // NOTE: Could call VirtualQuery instead
-                WriteFile(State->RecordingHandle, &DestBlock, sizeof(DestBlock), &BytesWritten, 0);
-                Assert(DestBlock.Size <= U32Max);
-                WriteFile(State->RecordingHandle, BasePointer, (u32)DestBlock.Size, &BytesWritten, 0);
-            }
-        }
-        EndTicketMutex(&GlobalWin32State.MemoryMutex);
-
-        win32_saved_memory_block DestBlock = {};
-        WriteFile(State->RecordingHandle, &DestBlock, sizeof(DestBlock), &BytesWritten, 0);
-    }
-}
-
-internal void
-Win32EndRecordingInput(win32_state *State)
-{
-    CloseHandle(State->RecordingHandle);
-    State->InputRecordingIndex = 0;
-}
-
-internal void
-Win32FreeMemoryBlock(win32_memory_block *Block)
-{
-    BeginTicketMutex(&GlobalWin32State.MemoryMutex);
-    Block->Prev->Next = Block->Next;
-    Block->Next->Prev = Block->Prev;
-    EndTicketMutex(&GlobalWin32State.MemoryMutex);
-
-    BOOL Result = VirtualFree(Block, 0, MEM_RELEASE);
-    Assert(Result);
-}
-
-internal void
-Win32ClearBlocksByMask(win32_state *State, u64 Mask)
-{
-    for(win32_memory_block *BlockIter = State->MemorySentinel.Next;
-        BlockIter != &State->MemorySentinel;
-        )
-    {
-        win32_memory_block *Block = BlockIter;
-        BlockIter = BlockIter->Next;
-
-        if((Block->LoopingFlags & Mask) == Mask) // STUDY: Brackets to check for more than one mask
-        {
-            Win32FreeMemoryBlock(Block);
-        }
-        else
-        {
-            Block->LoopingFlags = 0;
-        }
-    }
-}
-
-internal void
-Win32BeginInputPlayBack(win32_state *State, int InputPlayingIndex)
-{
-    Win32ClearBlocksByMask(State, Win32Mem_AllocatedDuringLooping);
-
-    char FileName[WIN32_STATE_FILE_NAME_COUNT];
-    Win32GetInputFileLocation(State, true, InputPlayingIndex, sizeof(FileName), FileName);
-    State->PlayBackHandle = CreateFileA(FileName, GENERIC_READ, 0, 0, OPEN_EXISTING, 0, 0);
-    if(State->PlayBackHandle != INVALID_HANDLE_VALUE)
-    {
-        State->InputPlayingIndex = InputPlayingIndex;
-
-        // TODO: For 4GB need for i loop
-        for(;;)
-        {
-            win32_saved_memory_block Block = {};
-            DWORD BytesRead;
-            ReadFile(State->PlayBackHandle, &Block, sizeof(Block), &BytesRead, 0);
-            if(Block.Base != 0)
-            {
-                void *BasePointer = (void *)Block.Base;
-                Assert(Block.Size <= U32Max);
-                ReadFile(State->PlayBackHandle, BasePointer, (u32)Block.Size, &BytesRead, 0);
-            }
-            else
-            {
-                break;
-            }
-        }
-    }
-}
-
-internal void
-Win32EndInputPlayBack(win32_state *State)
-{
-    Win32ClearBlocksByMask(State, Win32Mem_FreedDuringLooping);
-    CloseHandle(State->PlayBackHandle);
-    State->InputPlayingIndex = 0;
-}
-
-internal void
-Win32RecordInput(win32_state *State, game_input *NewInput)
-{
-    DWORD BytesWritten;
-    WriteFile(State->RecordingHandle, NewInput, sizeof(*NewInput), &BytesWritten, 0);
-}
-
-internal void
-Win32PlayBackInput(win32_state *State, game_input *NewInput)
-{
-    DWORD BytesRead = 0;
-    if(ReadFile(State->PlayBackHandle, NewInput, sizeof(*NewInput), &BytesRead, 0))
-    {
-        if(BytesRead == 0)
-        {
-            // NOTE: Hit the end of the stream, go back to the beginning
-            int PlayingIndex = State->InputPlayingIndex;
-            Win32EndInputPlayBack(State);
-            // NOTE: Pretend we are stopping even though, we are not really
-            Win32BeginInputPlayBack(State, PlayingIndex);
-            ReadFile(State->PlayBackHandle, NewInput, sizeof(*NewInput), &BytesRead, 0);
-            // NOTE: NewInput will still get passed to the game, fails at first if
-            // statement. To read the input again. Otherwise, would miss a frame.
-        }
-    }
-}
-
-//
-// Multi-Threading
-//
-
-internal void
-Win32AddEntry(platform_work_queue *Queue, platform_work_queue_callback *Callback, void *Data)
-{
-    // TODO: Switch to InterlockCompareExchange eventually so that any
-    // thread can add?
-    u32 NewNextEntryToWrite = (Queue->NextEntryToWrite + 1) % Len(Queue->Entries);
-    Assert(NewNextEntryToWrite != Queue->NextEntryToRead);
-    platform_work_queue_entry *Entry = Queue->Entries + Queue->NextEntryToWrite;
-    Entry->Callback = Callback;
-    Entry->Data = Data;
-    ++Queue->CompletionGoal;
-    // NOTE: Ensures correct thing for platform that supports out of
-    // order writes / does not support strong order to writes. Can put
-    // in instructions because there are memory fences to explicitly
-    // serialise code.
-    // NOTE: MSVC treats sfence as WriteBarrier!
-    _WriteBarrier();
-    Queue->NextEntryToWrite = NewNextEntryToWrite;
-    ReleaseSemaphore(Queue->SemaphoreHandle, 1, 0);
-}
-
-internal b32
-Win32DoNextWorkQueueEntry(platform_work_queue *Queue)
-{
-    b32 WeShouldSleep = false;
-
-    u32 OriginalNextEntryToRead = Queue->NextEntryToRead;
-    u32 NewNextEntryToRead = (OriginalNextEntryToRead + 1) % Len(Queue->Entries);
-    if(OriginalNextEntryToRead != Queue->NextEntryToWrite)
-    {
-        u32 Index = InterlockedCompareExchange((LONG volatile *)&Queue->NextEntryToRead,
-                                                  NewNextEntryToRead,
-                                                  OriginalNextEntryToRead);
-        if(Index == OriginalNextEntryToRead)
-        {
-            platform_work_queue_entry Entry = Queue->Entries[Index];
-            Entry.Callback(Queue, Entry.Data);
-            // NOTE: A processor fence, make sure the compiler had
-            // happen.
-            InterlockedIncrement((LONG volatile *)&Queue->CompletionCount);
-        }
-    }
-    else
-    {
-        WeShouldSleep = true;
-    }
-
-    return(WeShouldSleep);
-}
-
-internal void
-Win32CompleteAllWork(platform_work_queue *Queue)
-{
-    while(Queue->CompletionGoal != Queue->CompletionCount)
-    {
-        Win32DoNextWorkQueueEntry(Queue);
-    }
-
-    Queue->CompletionGoal = 0;
-    Queue->CompletionCount = 0;
-}
-
-// RESOURCE(): https://andreleite.com/posts/2025/deque/work-stealing-deque-part-1-locks-and-contention/
-// TODO(chowie): Implement better threading system
-DWORD WINAPI
-ThreadProc(LPVOID lpParameter)
-{
-    win32_thread_startup *Thread = (win32_thread_startup *)lpParameter;
-    platform_work_queue *Queue = Thread->Queue;
-
-    /*
-    u32 TestThreadID = GetThreadID();
-    Assert(TestThreadID == GetCurrentThreadId());
-    if(Thread->OpenGLRC) // NOTE: Is thread really needed?
-    {
-        wglMakeCurrent(Thread->OpenGLDC, Thread->OpenGLRC);
-    }
-    */
-
-    for(;;)
-    {
-        if(Win32DoNextWorkQueueEntry(Queue))
-        {
-            // NOTE: Want to announce the suspension of the thread to the OS
-            WaitForSingleObjectEx(Queue->SemaphoreHandle, INFINITE, FALSE);
-        }
-    }
-}
-
-internal
-PLATFORM_WORK_QUEUE_CALLBACK(DoWorkerWork)
-{
-    char Buffer[256];
-    wsprintf(Buffer, "Thread %u: %s\n", GetCurrentThreadId(), (char *)Data);
-    OutputDebugStringA(Buffer);
-}
-
-internal void
-Win32MakeQueue(platform_work_queue *Queue, u32 ThreadCount, win32_thread_startup *Startups)
-{
-    Queue->CompletionGoal = 0;
-    Queue->CompletionCount = 0;
-
-    Queue->NextEntryToWrite = 0;
-    Queue->NextEntryToRead = 0;
-
-    u32 InitialCount = 0;
-    Queue->SemaphoreHandle = CreateSemaphoreExA(0,
-                                                InitialCount,
-                                                ThreadCount,
-                                                0, 0, SEMAPHORE_ALL_ACCESS);
-    forN(u32, ThreadIndex, ThreadCount)
-    {
-        win32_thread_startup *Startup = Startups + ThreadIndex;
-        Startup->Queue = Queue;
-
-        DWORD ThreadID;
-        HANDLE ThreadHandle = CreateThread(0, 0, ThreadProc, Startup, 0, &ThreadID);
-        CloseHandle(ThreadHandle);
-    }
-}
-
-//
-// File Access
-//
-
-struct win32_platform_file_handle
-{
-    HANDLE Win32Handle;
-};
-
-struct win32_platform_file_group
-{
-    HANDLE FindHandle;
-    WIN32_FIND_DATAW FindData;
-};
-
-internal
-PLATFORM_GET_ALL_FILES_OF_TYPE_BEGIN(Win32GetAllFilesOfTypeBegin)
-{
-    platform_file_group Result = {};
-
-    win32_platform_file_group *Win32FileGroup =
-        (win32_platform_file_group *)VirtualAlloc(0, sizeof(win32_platform_file_handle),
-                                                  MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
-    Result.Platform = Win32FileGroup;
-
-    wchar_t *WildCard = L"*.*";
-    switch(Type)
-    {
-        case PlatformFileType_AssetFile:
-        {
-            WildCard = L"*.hha";
-        } break;
-
-        case PlatformFileType_SavedGameFile:
-        {
-            WildCard = L"*.hhs";
-        } break;
-
-        InvalidDefaultCase;
-    }
-
-    Result.FileCount = 0;
-
-    // STUDY: Loop is written this way to process the file in one
-    // place, rather than in two different places with a for loop
-    // because of how this Windows API works.
-    WIN32_FIND_DATAW FindData;
-    HANDLE FindHandle = FindFirstFileW(WildCard, &FindData);
-    while(FindHandle != INVALID_HANDLE_VALUE)
-    {
-        // NOTE: Process the file (Does not need to be random access)!
-        ++Result.FileCount;
-
-        if(!FindNextFileW(FindHandle, &FindData))
-        {
-            break;
-        }
-    }
-    FindClose(FindHandle);
-
-    Win32FileGroup->FindHandle = FindFirstFileW(WildCard, &Win32FileGroup->FindData);
-
-    return(Result);
-}
-
-internal
-PLATFORM_GET_ALL_FILES_OF_TYPE_END(Win32GetAllFilesOfTypeEnd)
-{
-    win32_platform_file_group *Win32FileGroup = (win32_platform_file_group *)FileGroup->Platform;
-    if(Win32FileGroup)
-    {
-        FindClose(Win32FileGroup->FindHandle);
-
-        VirtualFree(Win32FileGroup, 0, MEM_RELEASE);
-    }
-}
-
-internal
-PLATFORM_OPEN_FILE(Win32OpenNextFile)
-{
-    win32_platform_file_group *Win32FileGroup = (win32_platform_file_group *)FileGroup->Platform;
-    platform_file_handle Result = {};
-
-    if(Win32FileGroup->FindHandle != INVALID_HANDLE_VALUE)
-    {
-        // TODO: Maybe make an actual arena used by Win32 someday.
-        // NOTE: Typically you would not use virtual alloc for something
-        // so tiny (prefer heap alloc), but the file handle takes up a ton of memory.
-        win32_platform_file_handle *Win32Handle = (win32_platform_file_handle *)VirtualAlloc(
-            0, sizeof(win32_platform_file_handle),
-            MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
-        Result.Platform = Win32Handle;
-
-        if(Win32Handle)
-        {
-            wchar_t *FileName = Win32FileGroup->FindData.cFileName;
-            // NOTE: Assume there are errors, then set to no errors if read is successful!
-            Win32Handle->Win32Handle = CreateFileW(FileName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-            Result.NoErrors = (Win32Handle->Win32Handle != INVALID_HANDLE_VALUE);
-        }
-
-        if(!FindNextFileW(Win32FileGroup->FindHandle, &Win32FileGroup->FindData))
-        {
-            FindClose(Win32FileGroup->FindHandle);
-            Win32FileGroup->FindHandle = INVALID_HANDLE_VALUE;
-        }
-    }
-    
-    return(Result);
-}
-
-internal
-PLATFORM_FILE_ERROR(Win32FileError)
-{
-#if BUILD_INTERNAL
-    OutputDebugString("Win32 File Error:");
-    OutputDebugString(Message);
-    OutputDebugString("\n");
-#endif
-
-    Handle->NoErrors = false;
-}
-
-internal
-PLATFORM_READ_DATA_FROM_FILE(Win32ReadDataFromFile)
-{
-    // NOTE: Ignore on bad handles!
-    if(PlatformNoFileErrors(Source))
-    {
-        win32_platform_file_handle *Handle = (win32_platform_file_handle *)Source->Platform;
-
-        OVERLAPPED Overlapped = {};
-        Overlapped.Offset = (u32)((Offset >> 0) & 0xFFFFFFFF);
-        Overlapped.OffsetHigh = (u32)((Offset >> 32) & 0xFFFFFFFF);
-
-        u32 FileSize32 = SafeTruncU64(Size);
-
-        DWORD BytesRead;
-        if(ReadFile(Handle->Win32Handle, Dest, FileSize32, &BytesRead, &Overlapped) &&
-           (FileSize32 == BytesRead))
-        {
-            // NOTE: File read succeeded!
-        }
-        else
-        {
-            Win32FileError(Source, "Read file failed.");
-        }
-    }
-}
-
-// NOTE: We never close the file atm!
-// 
-// internal
-// PLATFORM_FILE_ERROR(Win32CloseFile)
-// {
-//     CloseHandle(FileHandle);
-// }
-
-//
-// Memory
-//
-
-internal b32
-Win32IsInLoop(win32_state *State)
-{
-    b32 Result ((State->InputRecordingIndex != 0) ||
-                (State->InputPlayingIndex));
-    return(Result);
-}
-
-#define CACHE_ALIGNED_SIZE 64
-PLATFORM_ALLOCATE_MEMORY(Win32AllocateMemory)
-{
-    // NOTE: We require memory block headers to not change the cache
-    // line alignment of an allocation.
-    Assert(sizeof(win32_memory_block) == CACHE_ALIGNED_SIZE);
-
-    umm PageSize = 4096; // TODO: Get this from the OS?
-    umm TotalSize = Size + sizeof(win32_memory_block);
-    umm BaseOffset = sizeof(win32_memory_block);
-    umm ProtectOffset = 0;
-    if(Flags & PlatformMemory_UnderflowCheck)
-    {
-        TotalSize = Size + 2*PageSize;
-        BaseOffset = 2*PageSize;
-        ProtectOffset = PageSize;
-    }
-    else if(Flags & PlatformMemory_OverflowCheck)
-    {
-        umm SizeRoundedUp = AlignPow2(Size, PageSize);
-        TotalSize = SizeRoundedUp + 2*PageSize;
-        BaseOffset = PageSize + SizeRoundedUp - Size;
-        ProtectOffset = PageSize + SizeRoundedUp;
-    }
-
-    win32_memory_block *Block = (win32_memory_block *)VirtualAlloc(0, TotalSize,
-                                                                  MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
-    Assert(Block);
-    Block->Block.Base = (u8 *)Block + BaseOffset;
-    Assert(Block->Block.Used == 0);
-    Assert(Block->Block.ArenaPrev == 0);
-
-    // NOTE: Technically you could say ProtectOffset, but this is the more correct way for now
-    if(Flags & (PlatformMemory_UnderflowCheck|PlatformMemory_OverflowCheck))
-    {
-        DWORD OldProtect;
-        BOOL Protected = VirtualProtect((u8 *)Block + ProtectOffset, PageSize, PAGE_NOACCESS, &OldProtect);
-        Assert(Protected);
-    }
-
-    win32_memory_block *Sentinel = &GlobalWin32State.MemorySentinel;
-    // NOTE: We don't care where we link these, so it's at the end
-    Block->Next = Sentinel;
-    Block->Block.Size = Size; // NOTE: Only usable size, not the whole portion
-    Block->Block.Flags = Flags;
-    Block->LoopingFlags = Win32IsInLoop(&GlobalWin32State) ? Win32Mem_AllocatedDuringLooping : 0;
-
-    // STUDY: Allocation isn't called that often, only when we run out
-    // of memory, thus ticket locking is fine
-    BeginTicketMutex(&GlobalWin32State.MemoryMutex);
-    Block->Prev = Sentinel->Prev; // STUDY: As soon as we're accessing a pointer off the sentinel someone might be touching - updates the state of link
-    Block->Prev->Next = Block;
-    Block->Next->Prev = Block;
-    EndTicketMutex(&GlobalWin32State.MemoryMutex);
-
-    platform_memory_block *PlatBlock = &Block->Block;
-    return(PlatBlock);
-}
-
-internal
-PLATFORM_DEALLOCATE_MEMORY(Win32DeallocateMemory)
-{
-    if(Block)
-    {
-        // NOTE: Because the header base in the allocation call is
-        // added, we know we need to remove it after cast
-        win32_memory_block *Win32Block = ((win32_memory_block *)Block);
-        if(Win32IsInLoop(&GlobalWin32State))
-        {
-            Win32Block->LoopingFlags = Win32Mem_FreedDuringLooping;
-        }
-        else
-        {
-            Win32FreeMemoryBlock(Win32Block);
-        }
-    }
-}
-
-//
-//
-//
-
-internal v2s
-Win32GetWinDim(HWND Window)
-{
-    RECT ClientRect;
-    GetClientRect(Window, &ClientRect);
-
-    v2s Result =
-    {
-        ClientRect.right - ClientRect.left,
-        ClientRect.bottom - ClientRect.top,
-    };
-
-    return(Result);
-}
-
-internal LARGE_INTEGER
-Win32GetWallClock(void)
-{
-    LARGE_INTEGER Result;
-    QueryPerformanceCounter(&Result);
-    return(Result);
-}
-
-internal f32
-Win32GetSecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End)
-{
-    f32 Result = ((f32)(End.QuadPart - Start.QuadPart) /
-                  (f32)GlobalPerfCountFrequency);
-    return(Result);
-}
-
+// NOTE: This follows Raymond Chen's prescription for fullscreen toggling
+// https://devblogs.microsoft.com/oldnewthing/20100412-00/?p=14353
 internal void
 ToggleFullscreen(HWND Window)
 {
-    // NOTE: This follows Raymond Chen's prescription for fullscreen toggling
-    // https://devblogs.microsoft.com/oldnewthing/20100412-00/?p=14353
-
     DWORD Style = GetWindowLong(Window, GWL_STYLE);
     if(Style & WS_OVERLAPPEDWINDOW)
     {
         MONITORINFO MonitorInfo = {sizeof(MonitorInfo)};
-        if (GetWindowPlacement(Window, &GlobalWindowPosition) &&
-            GetMonitorInfo(MonitorFromWindow(Window, MONITOR_DEFAULTTOPRIMARY), &MonitorInfo))
+        if(GetWindowPlacement(Window, &GlobalWindowPosition) &&
+           GetMonitorInfo(MonitorFromWindow(Window, MONITOR_DEFAULTTOPRIMARY), &MonitorInfo))
         {
             SetWindowLong(Window, GWL_STYLE, Style & ~WS_OVERLAPPEDWINDOW);
             SetWindowPos(Window, HWND_TOP,
@@ -1102,10 +334,53 @@ Win32MainWindowCallback(HWND   Window,
             }
 #endif
         } break;
-      
+
+        // COULDDO: Strict ratio sizing of window?
+//        case WM_SIZING: {
+//            RECT* rc = (RECT*)LParam;
+//            const double targetAspect = 16.0 / 9.0;
+//
+//            RECT client = { 0, 0, 100, 100 };
+//            DWORD style = (DWORD)GetWindowLongPtr(Window, GWL_STYLE);
+//            DWORD exStyle = (DWORD)GetWindowLongPtr(Window, GWL_EXSTYLE);
+//            AdjustWindowRectEx(&client, style, FALSE, exStyle);
+//            int chromeW = (client.right - client.left) - 100;
+//            int chromeH = (client.bottom - client.top) - 100;
+//
+//            int totalW = rc->right - rc->left;
+//            int totalH = rc->bottom - rc->top;
+//            int cw = Max(1, totalW - chromeW);
+//            int ch = Max(1, totalH - chromeH);
+//
+//            switch (WParam) {
+//                case WMSZ_LEFT:
+//                case WMSZ_RIGHT:
+//                    ch = (int)(cw / targetAspect + 0.5);
+//                    rc->bottom = rc->top + ch + chromeH;
+//                    break;
+//
+//                case WMSZ_TOP:
+//                case WMSZ_BOTTOM:
+//                    cw = (int)(ch * targetAspect + 0.5);
+//                    rc->right = rc->left + cw + chromeW;
+//                    break;
+//
+//                default: { // Corners: adjust height from width
+//                    ch = (int)(cw / targetAspect + 0.5);
+//                    if (WParam == WMSZ_TOPLEFT || WParam == WMSZ_TOPRIGHT) {
+//                        rc->top = rc->bottom - (ch + chromeH);
+//                    } else {
+//                        rc->bottom = rc->top + ch + chromeH;
+//                    }
+//                    break;
+//                }
+//            }
+//            return TRUE;
+//        }
+
         case WM_DESTROY:
         {
-            // TODO: Handle this as an error - recreate window?
+            // COULDDO: Handle this as an error - recreate window?
             GlobalRunning = false;
         } break;
 
@@ -1115,13 +390,6 @@ Win32MainWindowCallback(HWND   Window,
         case WM_KEYUP:
         {
             Assert(!"Keyboard came in a non-dispatched message!");
-        } break;
-
-        case WM_PAINT:
-        {
-            PAINTSTRUCT Paint;
-            HDC DeviceContext = BeginPaint(Window, &Paint);
-            EndPaint(Window, &Paint);
         } break;
 
         case WM_MOUSEWHEEL:
@@ -1149,7 +417,7 @@ Win32DisplayBufferInWindow(game_render_commands *Commands,
 {
     temporary_memory TempMem = BeginTemporaryMemory(TempArena);
 
-//    if(GlobalVulanRendering)
+//    if(GlobalVulkanRenderer)
 //    {
 //        VulkanRenderCommands(Commands, DrawRegion, WinDim);
 //        SwapBuffers(DeviceContext);
@@ -1175,16 +443,17 @@ wWinMain(HINSTANCE Instance,
 {
     // NOTE(chowie): DpiAwareness must be at the beginning of entry point
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+//    SetProcessDPIAware();
 
     DEBUGSetEventRecording(true);
-
-    win32_state *State = &GlobalWin32State;
-    State->MemorySentinel.Prev = &State->MemorySentinel;
-    State->MemorySentinel.Next = &State->MemorySentinel;
 
     LARGE_INTEGER PerfCountFrequencyResult;
     QueryPerformanceFrequency(&PerfCountFrequencyResult);
     GlobalPerfCountFrequency = PerfCountFrequencyResult.QuadPart;
+
+    win32_state *State = &GlobalWin32State;
+    State->MemorySentinel.Prev = &State->MemorySentinel;
+    State->MemorySentinel.Next = &State->MemorySentinel;
 
     Win32GetEXEFileName(State);
 
@@ -1205,8 +474,8 @@ wWinMain(HINSTANCE Instance,
 #if BUILD_INTERNAL
     DEBUGGlobalShowCursor = true;
 #endif
-    WNDCLASSA WindowClass = {};
 
+    WNDCLASSA WindowClass = {};
     WindowClass.style = CS_HREDRAW|CS_VREDRAW|CS_OWNDC;
     WindowClass.lpfnWndProc = Win32MainWindowCallback;
     WindowClass.hInstance = Instance;
@@ -1216,20 +485,10 @@ wWinMain(HINSTANCE Instance,
     WindowClass.lpszClassName = "WindowClass";
     if(RegisterClassA(&WindowClass))
     {
-        HWND Window =
-            CreateWindowExA(
-                0, // WS_EX_TOPMOST|WS_EX_LAYERED (Passing this flag -> framerate lags),
-                WindowClass.lpszClassName,
-                "Fair Chance, Fair Detective",
-                WS_OVERLAPPEDWINDOW,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                CW_USEDEFAULT,
-                0,
-                0,
-                Instance,
-                0);
+        HWND Window = CreateWindowExA(0, // WS_EX_TOPMOST|WS_EX_LAYERED (Passing this flag -> framerate lags),
+                                      WindowClass.lpszClassName, "Fair Chance, Fair Detective", WS_OVERLAPPEDWINDOW,
+                                      CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                                      0, 0, Instance, 0);
         if(Window)
         {
             ToggleFullscreen(Window);
@@ -1240,18 +499,7 @@ wWinMain(HINSTANCE Instance,
             // there's a chance that the DC gets released before
             // creating the context. Thus, passing CS_OWNDC is better!
 
-            win32_thread_startup HighPriStartups[6] = {};
-            platform_work_queue HighPriorityQueue = {};
-            Win32MakeQueue(&HighPriorityQueue, Len(HighPriStartups), HighPriStartups);
-
-            win32_thread_startup LowPriStartups[2] = {};
-            platform_work_queue LowPriorityQueue = {};
-            Win32MakeQueue(&LowPriorityQueue, Len(LowPriStartups), LowPriStartups);
-
-            win32_sound_output SoundOutput = {};
-
-            // TODO: How do we reliably query on Windows?
-            s32 MonitorRefreshHz = 60;
+            s32 MonitorRefreshHz = GetWindowRefreshHz(Window);
             HDC RefreshDC = GetDC(Window);
             s32 Win32RefreshRate = GetDeviceCaps(RefreshDC, VREFRESH);
             ReleaseDC(Window, RefreshDC);
@@ -1261,8 +509,20 @@ wWinMain(HINSTANCE Instance,
             }
             f32 GameUpdateHz = (f32)(MonitorRefreshHz);
 
-            // TODO: Make this sixty seconds?
-            SoundOutput.SamplesPerSecond = 48000;
+            //
+            // Memory Defines
+            //
+
+            win32_thread_startup HighPriStartups[6] = {};
+            platform_work_queue HighPriorityQueue = {};
+            Win32MakeQueue(&HighPriorityQueue, Len(HighPriStartups), HighPriStartups);
+
+            win32_thread_startup LowPriStartups[2] = {};
+            platform_work_queue LowPriorityQueue = {};
+            Win32MakeQueue(&LowPriorityQueue, Len(LowPriStartups), LowPriStartups);
+
+            win32_sound_output SoundOutput = {};
+            SoundOutput.SamplesPerSecond = 48000; // TODO: Make this sixty seconds?
             SoundOutput.BytesPerSample = sizeof(s16)*2;
             SoundOutput.SecondaryBufferSize = SoundOutput.SamplesPerSecond*SoundOutput.BytesPerSample;
             // TODO: Compute the variance and see what the lowest
@@ -1271,10 +531,6 @@ wWinMain(HINSTANCE Instance,
             Win32InitDSound(Window, SoundOutput.SamplesPerSecond, SoundOutput.SecondaryBufferSize);
             Win32ClearBuffer(&SoundOutput);
             GlobalSecondaryBuffer->Play(0, 0, DSBPLAY_LOOPING);
-
-            GlobalRunning = true;
-
-            memory_arena FrameArena = {};
 
             // TODO: Decide on what push buffer size is!
             u32 PushBufferSize = Megabytes(64);
@@ -1294,11 +550,9 @@ wWinMain(HINSTANCE Instance,
             s16 *Samples = (s16 *)VirtualAlloc(0, SoundOutput.SecondaryBufferSize + MaxPossibleOverrun,
                                                MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
 
-#if BUILD_INTERNAL
-            LPVOID BaseAddress = (LPVOID)Terabytes(2);
-#else
-            LPVOID BaseAddress = 0;
-#endif
+            //
+            // Platform API Defines
+            //
 
             game_memory GameMemory = {};
             GameMemory.HighPriorityQueue = &HighPriorityQueue;
@@ -1319,6 +573,13 @@ wWinMain(HINSTANCE Instance,
             GameMemory.DebugTable = GlobalDebugTable;
             GameMemory.PlatformAPI.DEBUGGetMemoryStats = Win32GetMemoryStats;
 #endif
+
+            Platform = GameMemory.PlatformAPI; // NOTE: Moves code back-and-forth between the renderer, can still be called via platform!
+
+            //
+            //
+            //
+
             u32 TextureOpCount = 1024;
             platform_texture_op_queue *TextureOpQueue = &GameMemory.TextureOpQueue;
             TextureOpQueue->FirstFree = (texture_op *)VirtualAlloc(0, sizeof(texture_op)*TextureOpCount,
@@ -1329,11 +590,13 @@ wWinMain(HINSTANCE Instance,
                 Op->Next = TextureOpQueue->FirstFree + TextureOpIndex + 1;
             }
 
-            Platform = GameMemory.PlatformAPI; // NOTE: Moving code back and forth between the renderer, can still be called via platform!
-
+            memory_arena FrameArena = {};
             if(Samples)
             {
-                // TODO: This transform the game into one where you
+                LARGE_INTEGER LastCounter = Win32GetWallClock();
+                LARGE_INTEGER FlipWallClock = Win32GetWallClock();
+
+                // TODO: This transforms the game into one where you
                 // have to plug the controller at startup. Not ideal!
                 // Monitor XBoxControllers for being plugged in after
                 // the fact! Repoll and change, but for now assume
@@ -1347,9 +610,6 @@ wWinMain(HINSTANCE Instance,
                 game_input Input[2] = {};
                 game_input *NewInput = &Input[0];
                 game_input *OldInput = &Input[1];
-
-                LARGE_INTEGER LastCounter = Win32GetWallClock();
-                LARGE_INTEGER FlipWallClock = Win32GetWallClock();
 
                 int DebugTimeMarkerIndex = 0;
                 win32_debug_time_marker DebugTimeMarkers[30] = {0};
@@ -1365,9 +625,12 @@ wWinMain(HINSTANCE Instance,
 
                 ShowWindow(Window, SW_SHOW);
                 u32 ExpectedFramesPerUpdate = 1;
-                f32 TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate /(f32)GameUpdateHz;
+                f32 TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate/(f32)GameUpdateHz;
+                GlobalRunning = true;
                 while(GlobalRunning)
                 {
+                    NewInput->dtForFrame = TargetSecondsPerFrame;
+
                     {
                         DEBUG_DATA_BLOCK("Platform/Controls");
                         DEBUG_B32(GlobalPause);
@@ -1385,26 +648,7 @@ wWinMain(HINSTANCE Instance,
                     //
                     //
 
-                    NewInput->dtForFrame = TargetSecondsPerFrame;
-
-                    //
-                    //
-                    //
-
                     BEGIN_BLOCK("Input Processing");
-
-                    game_render_commands RenderCommands = {};
-                    RenderCommands.Dim = V2S(1920, 1080); // NOTE(chowie): Default non-fullscreen WinDim
-                    RenderCommands.MaxPushBufferSize = PushBufferSize;
-                    RenderCommands.PushBufferBase = PushBuffer;
-                    RenderCommands.PushBufferDataAt = PushBuffer;
-                    RenderCommands.MaxVertexCount = MaxVertexCount;
-                    RenderCommands.VertexArray = VertexArray;
-                    RenderCommands.QuadBitmaps = BitmapArray;
-                    RenderCommands.WhiteBitmap = &OpenGL.WhiteBitmap;
-
-                    v2s WinDim = Win32GetWinDim(Window);
-                    rect2i DrawRegion = AspectRatioFit(RenderCommands.Dim, WinDim);
 
                     // NOTE: We can't zero everying because of the up/down state will be wrong
                     game_controller_input *OldKeyboardController = GetController(OldInput, 0);
@@ -1423,6 +667,18 @@ wWinMain(HINSTANCE Instance,
                         Win32ProcessPendingMessages(State, NewKeyboardController);
                     }
 
+                    game_render_commands RenderCommands = {};
+                    RenderCommands.Dim = V2S(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)); // NOTE(chowie): Default non-fullscreen WinDim
+                    RenderCommands.MaxPushBufferSize = PushBufferSize;
+                    RenderCommands.PushBufferBase = PushBuffer;
+                    RenderCommands.PushBufferDataAt = PushBuffer;
+                    RenderCommands.MaxVertexCount = MaxVertexCount;
+                    RenderCommands.VertexArray = VertexArray;
+                    RenderCommands.QuadBitmaps = BitmapArray;
+                    RenderCommands.WhiteBitmap = &OpenGL.WhiteBitmap;
+
+                    v2s WinDim = Win32GetWinDim(Window);
+                    rect2i DrawRegion = AspectRatioFit(RenderCommands.Dim, WinDim);
                     if(!GlobalPause)
                     {
                         {
@@ -1452,13 +708,13 @@ wWinMain(HINSTANCE Instance,
                             TIMED_BLOCK("Keyboard Processing");
 
                             DWORD WinButtonID[PlatformMouseButton_Count]
-                                {
-                                    VK_LBUTTON,
-                                    VK_MBUTTON,
-                                    VK_RBUTTON,
-                                    VK_XBUTTON1,
-                                    VK_XBUTTON2,
-                                };
+                            {
+                                VK_LBUTTON,
+                                VK_MBUTTON,
+                                VK_RBUTTON,
+                                VK_XBUTTON1,
+                                VK_XBUTTON2,
+                            };
 
                             forN(u32, ButtonIndex, PlatformMouseButton_Count)
                             {
@@ -1615,6 +871,7 @@ wWinMain(HINSTANCE Instance,
 
                             NewInput->Mouse = Temp.Mouse;
                         }
+
                         if(Game.UpdateAndRender)
                         {
                             Game.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
@@ -1622,8 +879,6 @@ wWinMain(HINSTANCE Instance,
                             {
                                 GlobalRunning = false;
                             }
-//                            HandleDebugCycleCounters(&GameMemory);
-                            // NOTE: Another way is to 0 out the memory with ZeroSize or the Windows call
                         }
                     }
                     END_BLOCK();
@@ -1732,7 +987,7 @@ wWinMain(HINSTANCE Instance,
                             {
                                 Game.GetSoundSamples(&GameMemory, &SoundBuffer);
                             }
-                        
+
 #if BUILD_INTERNAL
                             win32_debug_time_marker *Marker = &DebugTimeMarkers[DebugTimeMarkerIndex];
                             Marker->OutputPlayCursor = PlayCursor;
@@ -1842,11 +1097,11 @@ wWinMain(HINSTANCE Instance,
 
                     END_BLOCK();
 
-                    LARGE_INTEGER EndCounter = Win32GetWallClock();
-
                     //
                     // Timestep fix
                     //
+
+                    LARGE_INTEGER EndCounter = Win32GetWallClock();
 
                     f32 MeasuredSecondsPerFrame = Win32GetSecondsElapsed(LastCounter, EndCounter);
                     f32 ExactTargetFramesPerUpdate = MeasuredSecondsPerFrame*(f32)MonitorRefreshHz;
@@ -1860,7 +1115,7 @@ wWinMain(HINSTANCE Instance,
                     //
 
                     // NOTE: Frame marker happens after debug is drawn, the mostrecentframe is not done yet.
-                    FRAME_MARKER(Win32GetSecondsElapsed(LastCounter, EndCounter));
+                    FRAME_MARKER(MeasuredSecondsPerFrame);
                     LastCounter = EndCounter;
                 }
             }
