@@ -662,6 +662,7 @@ OpenGLRenderCommands(game_render_commands *Commands,
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, GlobalFramebufferHandles[0]);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+
     glViewport(DrawRegion.Min.x, DrawRegion.Min.y, WinDim.Width, WinDim.Height);
     // RESOURCE: http://docs.gl/gl3/glBlitFramebuffer
     // NOTE: Required to call (other than taking a texture to blit to
