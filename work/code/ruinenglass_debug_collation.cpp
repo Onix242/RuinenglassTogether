@@ -25,8 +25,7 @@ DebugParseName(char *GUID, char *ProperName)
 
     u32 PipeCount = 0;
     u32 NameStartsAt = 0;
-    char *Scan = GUID;
-    for(;
+    for(char *Scan = GUID;
         *Scan;
         ++Scan)
     {
@@ -52,14 +51,8 @@ DebugParseName(char *GUID, char *ProperName)
         Result.HashValue = DJB2Hash(*Scan);
     }
 
-#if 0
-    // NOTE: How it used to work
-    Result.NameLength = (u32)(Scan - GUID) - Result.NameStartsAt;
-    Result.Name = GUID + Result.NameStartsAt;
-#else
     Result.NameLength = LenZ(ProperName);
     Result.Name = ProperName;
-#endif
 
     return(Result);
 }
@@ -512,8 +505,8 @@ DrawProfileBars(debug_state *DebugState, debug_id GraphID, rect2 ProfileRect, v2
         // TODO: Pull this out so that all profilers shares this!
         if(IsInRectangle(RegionRect, MouseP))
         {
-            tooltip_buffer TextBuffer = AddTooltip(DebugState);
-            FormatString(TextBuffer.Size, TextBuffer.Data, "%s|%s: %10ucy",
+            string TextBuffer = AddTooltip(DebugState);
+            FormatString(TextBuffer.Size, (char *)TextBuffer.Data, "%s|%s: %10ucy",
                          Element->GUID, Element->Name, Node->Duration);
 
             // TODO: Better to Graph + Element debugID here!
@@ -640,8 +633,8 @@ DrawFrameBars(debug_state *DebugState, debug_id GraphID, rect2 ProfileRect, v2 M
 
                     if(IsInRectangle(RegionRect, MouseP))
                     {
-                        tooltip_buffer TextBuffer = AddTooltip(DebugState);
-                        FormatString(TextBuffer.Size, TextBuffer.Data, "%s|%s: %10ucy",
+                        string TextBuffer = AddTooltip(DebugState);
+                        FormatString(TextBuffer.Size, (char *)TextBuffer.Data, "%s|%s: %10ucy",
                                      Element->GUID, Element->Name, Node->Duration);
 
                         debug_view *View = GetOrCreateDebugViewFor(DebugState, GraphID);
@@ -710,8 +703,8 @@ DrawFrameSlider(debug_state *DebugState, debug_id SliderID, rect2 TotalRect, v2 
 
             if(IsInRectangle(RegionRect, MouseP))
             {
-                tooltip_buffer TextBuffer = AddTooltip(DebugState);
-                FormatString(TextBuffer.Size, TextBuffer.Data, "%u", FrameIndex);
+                string TextBuffer = AddTooltip(DebugState);
+                FormatString(TextBuffer.Size, (char *)TextBuffer.Data, "%u", FrameIndex);
 
                 DebugState->NextHotInteraction =
                     SetU32Interaction(SliderID, &DebugState->ViewingFrameOrdinal, FrameIndex);
@@ -806,12 +799,12 @@ DrawTopClocksList(debug_state *DebugState, debug_id GraphID, rect2 ProfileRect, 
                      Stats->Count,
                      GetName(Element));
 
-        TextOutAt(DebugState, At, TextBuffer);
-        rect2 TextRect = GetTextSize(DebugState, At, TextBuffer);
+        TextOutAt(DebugState, At, WrapZ(TextBuffer));
+        rect2 TextRect = GetTextSize(DebugState, At, WrapZ(TextBuffer));
         if(IsInRectangle(TextRect, MouseP))
         {
-            tooltip_buffer CumulativeBuffer = AddTooltip(DebugState);
-            FormatString(CumulativeBuffer.Size, CumulativeBuffer.Data, "  %5.2f%%cy each; cumulative to this point: %5.2f%%",
+            string CumulativeBuffer = AddTooltip(DebugState);
+            FormatString(CumulativeBuffer.Size, (char *)CumulativeBuffer.Data, "  %5.2f%%cy each; cumulative to this point: %5.2f%%",
                          SafeRatio0((f64)Stats->Sum, (f64)Stats->Count),
                          (PC*RunningSum)); // NOTE: Running total as a cumulative percentage
         }
@@ -887,8 +880,8 @@ DEBUGDrawElement(layout *Layout, debug_tree *Tree, debug_element *Element, debug
 
             // NOTE: Debug control
             BeginRow(Layout);
-            Label(Layout, GetName(Element));
-            BooleanButton(Layout, "Occupancy", (Element->Type == DebugType_ArenaOccupancy),
+            Label(Layout, WrapZ(GetName(Element)));
+            BooleanButton(Layout, WrapZ("Occupancy"), (Element->Type == DebugType_ArenaOccupancy),
                           SetU32Interaction(DebugID, (u32 *)&Element->Type, DebugType_ArenaOccupancy));
             EndRow(Layout);
 
@@ -926,12 +919,12 @@ DEBUGDrawElement(layout *Layout, debug_tree *Tree, debug_element *Element, debug
 
             // NOTE: Debug control
             BeginRow(Layout);
-            ActionButton(Layout, "Root", SetPointerInteraction(DebugID, (void **)&Graph->GUID, 0));
-            BooleanButton(Layout, "Threads", (Element->Type == DebugType_ThreadIntervalGraph),
+            ActionButton(Layout, WrapZ("Root"), SetPointerInteraction(DebugID, (void **)&Graph->GUID, 0));
+            BooleanButton(Layout, WrapZ("Threads"), (Element->Type == DebugType_ThreadIntervalGraph),
                           SetU32Interaction(DebugID, (u32 *)&Element->Type, DebugType_ThreadIntervalGraph));
-            BooleanButton(Layout, "Frames", (Element->Type == DebugType_FrameBarGraph),
+            BooleanButton(Layout, WrapZ("Frames"), (Element->Type == DebugType_FrameBarGraph),
                           SetU32Interaction(DebugID, (u32 *)&Element->Type, DebugType_FrameBarGraph));
-            BooleanButton(Layout, "Clocks", (Element->Type == DebugType_TopClocksList),
+            BooleanButton(Layout, WrapZ("Clocks"), (Element->Type == DebugType_TopClocksList),
                           SetU32Interaction(DebugID, (u32 *)&Element->Type, DebugType_TopClocksList));
             EndRow(Layout);
 
@@ -997,12 +990,12 @@ DEBUGDrawElement(layout *Layout, debug_tree *Tree, debug_element *Element, debug
 
             // NOTE: Debug control
             BeginRow(Layout);
-            BooleanButton(Layout, "Pause", DebugState->Paused,
+            BooleanButton(Layout, WrapZ("Pause"), DebugState->Paused,
                           SetU32Interaction(DebugID, (u32 *)&DebugState->Paused, !DebugState->Paused));
-            ActionButton(Layout, "Oldest",
+            ActionButton(Layout, WrapZ("Oldest"),
                          SetU32Interaction(DebugID, &DebugState->ViewingFrameOrdinal,
                                            DebugState->OldestFrameOrdinal)); // STUDY: Poorman's lambda/closure
-            ActionButton(Layout, "Most Recent",
+            ActionButton(Layout, WrapZ("Most Recent"),
                          SetU32Interaction(DebugID, &DebugState->ViewingFrameOrdinal,
                                            DebugState->MostRecentFrameOrdinal)); // STUDY: Poorman's lambda/closure
             EndRow(Layout);
@@ -1021,7 +1014,7 @@ DEBUGDrawElement(layout *Layout, debug_tree *Tree, debug_element *Element, debug
                         MostRecentFrame->ProfileBlockCount,
                         MostRecentFrame->DataBlockCount);
 
-            BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
+            BasicTextElement(Layout, WrapZ(Text), ItemInteraction, ReadingTextPalette(White));
         } break;
 
         case DebugType_DebugMemoryInfo:
@@ -1051,7 +1044,7 @@ DEBUGDrawElement(layout *Layout, debug_tree *Tree, debug_element *Element, debug
                              DEBUGVarToText_Colon|
                              DEBUGVarToText_PrettyBools);
 
-            BasicTextElement(Layout, Text, ItemInteraction, ReadingTextPalette(White));
+            BasicTextElement(Layout, WrapZ(Text), ItemInteraction, ReadingTextPalette(White));
         } break;
     }
 }
@@ -1073,7 +1066,7 @@ DrawTreeLink(debug_state *DebugState, layout *Layout, debug_tree *Tree, debug_va
             ItemInteraction = DebugLinkInteraction(DebugInteraction_TearValue, Link);
         }
 
-        char *Text = Link->Name;
+        string Text = WrapZ(Link->Name);
 
         rect2 TextBounds = GetTextSize(DebugState, Text);
         v2 Dim = {GetDim(TextBounds).x, Layout->LineAdvance};
@@ -1143,51 +1136,51 @@ DrawTrees(debug_state *DebugState, v2 MouseP)
         EndLayout(&Layout);
     }
 
-#if 0
-    u32 NewHotMenuIndex = Len(DebugVariableList);
-    f32 BestDistanceSq = R32Max;
-
-    f32 MenuRadius = 400.0f;
-    f32 AngleStep = Tau32 / (f32)Len(DebugVariableList);
-    foreach(u32, MenuItemIndex, DebugVariableList)
-    {
-        debug_variable *Var = DebugVariableList + MenuItemIndex;
-        char *Text = Var->Name;
-
-        v4 ItemColour = Var->Value ? V4(1, 1, 1, 1) : V4(0.5f, 0.5f, 0.5f, 1);
-        if(MenuItemIndex == DebugState->HotMenuIndex)
-        {
-            ItemColour = V4(1, 1, 0, 1);
-        }
-
-        f32 Angle = (f32)MenuItemIndex*AngleStep;
-        // NOTE: Center point of text.
-        v2 TextP = DebugState->MenuP + MenuRadius*Arm2(Angle);
-
-        f32 ThisDistanceSq = LengthSq(TextP - MouseP);
-        if(BestDistanceSq > ThisDistanceSq)
-        {
-            NewHotMenuIndex = MenuItemIndex;
-            BestDistanceSq = ThisDistanceSq;
-        }
-
-        rect2 TextBounds = DEBUGGetTextSize(DebugState, Text);
-        // NOTE: Shows bounding box!
-        //   PushRect(RenderGroup, Offset(TextBounds, TextP), 0.0f, V4(0, 0, 0.5f, 1));
-
-        DEBUGTextOutAt(TextP - 0.5f*GetDim(TextBounds), Text, ItemColour);
-    }
-
-    // NOTE: If the menu has not moved outside the menu radius into zone; don't count it!
-    if(LengthSq(MouseP - DebugState->MenuP) > Square(MenuRadius))
-    {
-        DebugState->HotMenuIndex = NewHotMenuIndex;
-    }
-    else
-    {
-        DebugState->HotMenuIndex = Len(DebugVariableList);
-    }
-#endif
+// #if 0
+//     u32 NewHotMenuIndex = Len(DebugVariableList);
+//     f32 BestDistanceSq = R32Max;
+// 
+//     f32 MenuRadius = 400.0f;
+//     f32 AngleStep = Tau32 / (f32)Len(DebugVariableList);
+//     foreach(u32, MenuItemIndex, DebugVariableList)
+//     {
+//         debug_variable *Var = DebugVariableList + MenuItemIndex;
+//         char *Text = Var->Name;
+// 
+//         v4 ItemColour = Var->Value ? V4(1, 1, 1, 1) : V4(0.5f, 0.5f, 0.5f, 1);
+//         if(MenuItemIndex == DebugState->HotMenuIndex)
+//         {
+//             ItemColour = V4(1, 1, 0, 1);
+//         }
+// 
+//         f32 Angle = (f32)MenuItemIndex*AngleStep;
+//         // NOTE: Center point of text.
+//         v2 TextP = DebugState->MenuP + MenuRadius*Arm2(Angle);
+// 
+//         f32 ThisDistanceSq = LengthSq(TextP - MouseP);
+//         if(BestDistanceSq > ThisDistanceSq)
+//         {
+//             NewHotMenuIndex = MenuItemIndex;
+//             BestDistanceSq = ThisDistanceSq;
+//         }
+// 
+//         rect2 TextBounds = DEBUGGetTextSize(DebugState, Text);
+//         // NOTE: Shows bounding box!
+//         //   PushRect(RenderGroup, Offset(TextBounds, TextP), 0.0f, V4(0, 0, 0.5f, 1));
+// 
+//         DEBUGTextOutAt(TextP - 0.5f*GetDim(TextBounds), Text, ItemColour);
+//     }
+// 
+//     // NOTE: If the menu has not moved outside the menu radius into zone; don't count it!
+//     if(LengthSq(MouseP - DebugState->MenuP) > Square(MenuRadius))
+//     {
+//         DebugState->HotMenuIndex = NewHotMenuIndex;
+//     }
+//     else
+//     {
+//         DebugState->HotMenuIndex = Len(DebugVariableList);
+//     }
+// #endif
 }
 
 internal void

@@ -35,7 +35,7 @@ InteractionIsHot(debug_state *DebugState, debug_interaction B)
 // TODO: CASEY thinks the highlighting by hexcodes is ridiculous
 // NOTE: Text should go through here!
 internal rect2
-TextOp(debug_state *DebugState, debug_text_op Op, v2 P, char *String, v4 Colour = ReadingTextPalette(White),
+TextOp(debug_state *DebugState, debug_text_op Op, v2 P, string String, v4 Colour = ReadingTextPalette(White),
        f32 AtZ = 0.0f)
 {
     rect2 Result = InvertedInfinityRect2();
@@ -49,7 +49,7 @@ TextOp(debug_state *DebugState, debug_text_op Op, v2 P, char *String, v4 Colour 
         f32 CharScale = DebugState->FontScale;
         f32 AtTextY = P.y;
         f32 AtTextX = P.x;
-        for(char *At = String;
+        for(char *At = (char *)String.Data;
             *At;
             )
         {
@@ -143,20 +143,20 @@ TextOp(debug_state *DebugState, debug_text_op Op, v2 P, char *String, v4 Colour 
 
 // NOTE: For explicit positioning
 internal void
-TextOutAt(debug_state *DebugState, v2 P, char *String, v4 Colour = ReadingTextPalette(White), f32 AtZ = 0.0f)
+TextOutAt(debug_state *DebugState, v2 P, string String, v4 Colour = ReadingTextPalette(White), f32 AtZ = 0.0f)
 {
     TextOp(DebugState, DEBUGTextOp_DrawText, P, String, Colour, AtZ);
 }
 
 internal rect2
-GetTextSize(debug_state *DebugState, char *String)
+GetTextSize(debug_state *DebugState, string String)
 {
     rect2 Result = TextOp(DebugState, DEBUGTextOp_SizeText, V2(0, 0), String);
     return(Result);
 }
 
 internal rect2
-GetTextSize(debug_state *DebugState, v2 At, char *String)
+GetTextSize(debug_state *DebugState, v2 At, string String)
 {
     rect2 Result = TextOp(DebugState, DEBUGTextOp_SizeText, At, String);
     return(Result);
@@ -334,7 +334,7 @@ EndElement(layout_element *Element)
 }
 
 internal v2
-BasicTextElement(layout *Layout, char *Text, debug_interaction ItemInteraction,
+BasicTextElement(layout *Layout, string Text, debug_interaction ItemInteraction,
                  v4 ItemColour, v4 HotColour = HotPalette(),
                  f32 Border = 0.0f, v4 BackdropColour = V4(0, 0, 0, 0))
 {
@@ -371,7 +371,7 @@ BeginRow(layout *Layout)
 }
 
 internal void
-Label(layout *Layout, char *Name)
+Label(layout *Layout, string Name)
 {
     debug_interaction NullInteraction = {};
     BasicTextElement(Layout, Name, NullInteraction,
@@ -379,7 +379,7 @@ Label(layout *Layout, char *Name)
 }
 
 internal void
-ActionButton(layout *Layout, char *Name, debug_interaction Interaction)
+ActionButton(layout *Layout, string Name, debug_interaction Interaction)
 {
     BasicTextElement(Layout, Name, Interaction,
                      ReadingTextPalette(Grey), HotPalette(),
@@ -387,7 +387,7 @@ ActionButton(layout *Layout, char *Name, debug_interaction Interaction)
 }
 
 internal void
-BooleanButton(layout *Layout, char *Name, b32 Highlight, debug_interaction Interaction)
+BooleanButton(layout *Layout, string Name, b32 Highlight, debug_interaction Interaction)
 {
     BasicTextElement(Layout, Name, Interaction,
                      Highlight ? DatavizPalette(Orange) : ReadingTextPalette(Grey), HotPalette(),
@@ -407,25 +407,20 @@ EndRow(layout *Layout)
     AdvanceElement(Layout, RectMinMax(Layout->At, Layout->At));
 }
 
-struct tooltip_buffer
-{
-    umm Size;
-    char *Data;
-};
-internal tooltip_buffer
+internal string
 AddTooltip(debug_state *DebugState)
 {
-    tooltip_buffer Result;
+    string Result;
     Result.Size = sizeof(DebugState->TooltipText[0]);
     if(DebugState->TooltipCount < Len(DebugState->TooltipText))
     {
-        Result.Data = DebugState->TooltipText[DebugState->TooltipCount++];
+        Result.Data = (u8 *)DebugState->TooltipText[DebugState->TooltipCount++];
     }
     else
     {
         // NOTE: Overfill the old one because we ran out of space
         // STUDY: Prevents buffer overruns, but this is usually for game code not debug
-        Result.Data = DebugState->TooltipText[DebugState->TooltipCount - 1];
+        Result.Data = (u8 *)DebugState->TooltipText[DebugState->TooltipCount - 1];
     }
 
     return(Result);
@@ -441,7 +436,7 @@ DrawTooltips(debug_state *DebugState)
 
     forN(u32, TooltipIndex, DebugState->TooltipCount)
     {
-        char *Text = DebugState->TooltipText[TooltipIndex];
+        string Text = WrapZ(DebugState->TooltipText[TooltipIndex]);
 
         rect2 TextBounds = GetTextSize(DebugState, Text);
         v2 Dim = {GetDim(TextBounds).x, Layout->LineAdvance};

@@ -325,5 +325,35 @@ GetNextSoundInChain(game_assets *Assets, sound_id ID, b32 SoundFinished)
     return(Result);
 }
 
+
+// STUDY: Suppose we did tons of adds to the linked list (1000's per
+// frame) and hammering on the mutexes; we could with task_with_memory
+// Tasks when there's one per thread, we could build separate lists
+// for each thread. When the tasks get retired, take them off then and
+// put them on a main list as a chunk. Thus, you take the mutex once
+// then do two writes.
+enum finalise_asset_operation
+{
+    FinaliseAsset_None,
+    FinaliseAsset_Font,
+    FinaliseAsset_Bitmap,
+};
+struct load_asset_work
+{
+    task_with_memory *Task;
+    asset *Asset;
+
+    platform_file_handle *Handle;
+    // NOTE: u64 instead of memory_index for file API
+    u64 Offset;
+    u64 Size;
+    void *Destination;
+
+    finalise_asset_operation FinaliseOperation;
+    u32 FinalState;
+
+    platform_texture_op_queue *TextureOpQueue;
+};
+
 #define RUINENGLASS_ASSET_H
 #endif
