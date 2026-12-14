@@ -37,46 +37,12 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
   place. Rename would have to fail.
 */
 
-typedef struct debug_read_file_result
-{
-    u32 ContentsSize;
-    void *Contents;
-} debug_read_file_result;
-
-typedef struct debug_executing_process
-{
-    u64 OSHandle;
-} debug_executing_process;
-
-typedef struct debug_process_state
-{
-    b32 StartedSuccessfully;
-    b32 IsRunning;
-    s32 ReturnCode;
-} debug_process_state;
-
 typedef struct debug_platform_memory_stats
 {
     umm BlockCount;
     umm TotalSize; // NOTE: Doesn't technically include the header
     umm TotalUsed;
 } debug_platform_memory_stats;
-
-#define DEBUG_PLATFORM_FREE_FILE_MEMORY(name) void name(void *Memory)
-typedef DEBUG_PLATFORM_FREE_FILE_MEMORY(debug_platform_free_file_memory);
-
-#define DEBUG_PLATFORM_READ_ENTIRE_FILE(name) debug_read_file_result name(char *Filename)
-typedef DEBUG_PLATFORM_READ_ENTIRE_FILE(debug_platform_read_entire_file);
-
-#define DEBUG_PLATFORM_WRITE_ENTIRE_FILE(name) b32 name(char *Filename, u32 MemorySize, void *Memory)
-typedef DEBUG_PLATFORM_WRITE_ENTIRE_FILE(debug_platform_write_entire_file);
-
-#define DEBUG_PLATFORM_EXECUTE_SYSTEM_COMMAND(name) debug_executing_process name(char *Path, char *Command, char *CommandLine)
-typedef DEBUG_PLATFORM_EXECUTE_SYSTEM_COMMAND(debug_platform_execute_system_command);
-
-// TODO: Formal release mechanism here?
-#define DEBUG_PLATFORM_GET_PROCESS_STATE(name) debug_process_state name(debug_executing_process Process)
-typedef DEBUG_PLATFORM_GET_PROCESS_STATE(debug_platform_get_process_state);
 
 #define DEBUG_PLATFORM_GET_MEMORY_STATS(name) debug_platform_memory_stats name(void)
 typedef DEBUG_PLATFORM_GET_MEMORY_STATS(debug_platform_get_memory_stats);
@@ -340,11 +306,6 @@ typedef struct platform_api
     platform_deallocate_memory *DeallocateMemory;
 
 #if BUILD_INTERNAL
-    debug_platform_free_file_memory *DEBUGFreeFileMemory;
-    debug_platform_read_entire_file *DEBUGReadEntireFile;
-    debug_platform_write_entire_file *DEBUGWriteEntireFile;
-    debug_platform_execute_system_command *DEBUGExecuteSystemCommand;
-    debug_platform_get_process_state *DEBUGGetProcessState;
     debug_platform_get_memory_stats *DEBUGGetMemoryStats;
 #endif
 } platform_api;

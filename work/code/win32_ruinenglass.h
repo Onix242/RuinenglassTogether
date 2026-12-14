@@ -7,39 +7,6 @@
    $Notice: $
    ======================================================================== */
 
-struct win32_offscreen_buffer
-{
-    // Pixels are always 32-bit wide, Memory Order BB GG RR xx, Register Order RR GG BB xx
-    BITMAPINFO Info;
-    void *Memory;
-    v2s Dim;
-    s32 Pitch;
-};
-
-struct win32_sound_output
-{
-    // NOTE: Sound test
-    int SamplesPerSecond;
-    u32 RunningSampleIndex;
-    int BytesPerSample;
-    DWORD SecondaryBufferSize;
-    DWORD SafetyBytes;
-    // TODO: BytesPerSecond field would make for easier computation
-    // TODO: Should RunningSampleIndex be in bytes?
-};
-
-struct win32_debug_time_marker
-{
-    DWORD OutputPlayCursor;
-    DWORD OutputWriteCursor;
-    DWORD OutputLocation;
-    DWORD OutputByteCount;
-    DWORD ExpectedFlipPlayCursor;
-    
-    DWORD FlipPlayCursor;
-    DWORD FlipWriteCursor;
-};
-
 struct win32_game_code
 {
     HMODULE GameCodeDLL;
@@ -52,22 +19,6 @@ struct win32_game_code
     debug_game_frame_end *DEBUGFrameEnd;
 
     b32 IsValid;
-};
-
-enum win32_fader_state
-{
-    Win32Fade_FadingIn,
-    Win32Fade_WaitingForShow,
-    Win32Fade_Inactive,
-    Win32Fade_FadingGame,
-    Win32Fade_FadingOut,
-    Win32Fade_WaitingForClose,
-};
-struct win32_fader
-{
-    HWND Window;
-    f32 Alpha;
-    win32_fader_state State;
 };
 
 enum win32_memory_block_flag
@@ -117,7 +68,7 @@ struct win32_state
     int InputPlayingIndex;
     
     char EXEFileName[WIN32_STATE_FILE_NAME_COUNT];
-    char *OnePastLastEXEFileNameSlash;
+    string OnePastLastEXEFileNameSlash;
 };
 
 struct platform_work_queue_entry
@@ -145,10 +96,37 @@ struct win32_thread_startup
 };
 
 //
-// NOTE: These are called late bindings e.g. DirectSound and XInput (manually calls GetProcAddress)
+// Audio
 //
 
-// NOTE: XInputGetState
+struct win32_sound_output
+{
+    // NOTE: Sound test
+    int SamplesPerSecond;
+    u32 RunningSampleIndex;
+    int BytesPerSample;
+    DWORD SecondaryBufferSize;
+    DWORD SafetyBytes;
+    // TODO: BytesPerSecond field would make for easier computation
+    // TODO: Should RunningSampleIndex be in bytes?
+};
+
+struct win32_debug_time_marker
+{
+    DWORD OutputPlayCursor;
+    DWORD OutputWriteCursor;
+    DWORD OutputLocation;
+    DWORD OutputByteCount;
+    DWORD ExpectedFlipPlayCursor;
+    
+    DWORD FlipPlayCursor;
+    DWORD FlipWriteCursor;
+};
+
+//
+// Late bindings (manually calls GetProcAddress)
+//
+
 #define X_INPUT_GET_STATE(name) DWORD WINAPI name(DWORD dwUserIndex, XINPUT_STATE *pState)
 typedef X_INPUT_GET_STATE(x_input_get_state);
 X_INPUT_GET_STATE(XInputGetStateStub)
@@ -158,7 +136,6 @@ X_INPUT_GET_STATE(XInputGetStateStub)
 global x_input_get_state *XInputGetState_ = XInputGetStateStub;
 #define XInputGetState XInputGetState_
 
-// NOTE: XInputSetState
 #define X_INPUT_SET_STATE(name) DWORD WINAPI name(DWORD dwUserIndex, XINPUT_VIBRATION *pVibration)
 typedef X_INPUT_SET_STATE(x_input_set_state);
 X_INPUT_SET_STATE(XInputSetStateStub)
@@ -170,6 +147,122 @@ global x_input_set_state *XInputSetState_ = XInputSetStateStub;
 
 #define DIRECT_SOUND_CREATE(name) HRESULT WINAPI name(LPCGUID pcGuidDevice, LPDIRECTSOUND *ppDS, LPUNKNOWN pUnkOuter)
 typedef DIRECT_SOUND_CREATE(direct_sound_create);
+
+//
+// Load DLL
+//
+
+internal void
+Win32LoadXInput(void)
+{
+    // NOTE: Test this on Windows 8
+    HMODULE XInputLibrary = LoadLibraryA("xinput1_4.dll");
+    if(!XInputLibrary)
+    {
+        // TODO: Diagnostic
+        XInputLibrary = LoadLibraryA("xinput9_1_0.dll");
+    }
+
+    if(!XInputLibrary)
+    {
+        // TODO: Diagnostic
+        XInputLibrary = LoadLibraryA("xinput1_3.dll");
+    }
+    
+    if(XInputLibrary)
+    {
+        XInputGetState = (x_input_get_state *)GetProcAddress(XInputLibrary, "XInputGetState");
+        if(!XInputGetState) {XInputGetState = XInputGetStateStub;}
+
+        XInputSetState = (x_input_set_state *)GetProcAddress(XInputLibrary, "XInputSetState");
+        if(!XInputSetState) {XInputSetState = XInputSetStateStub;}
+
+        // TODO: Diagnostic
+    }
+    else
+    {
+        // TODO: Diagnostic
+    }
+}
+
+internal void
+Win32InitDSound(HWND Window, s32 SamplesPerSecond, s32 BufferSize)
+{
+    // NOTE: Load the library
+    HMODULE DSoundLibrary = LoadLibraryA("dsound.dll");
+
+    if(DSoundLibrary)
+    {
+        // NOTE: Get a DirectSound object - co-operative mode
+        direct_sound_create *DirectSoundCreate = (direct_sound_create *)
+            GetProcAddress(DSoundLibrary, "DirectSoundCreate");
+
+        // TODO: Check DirectSound8 or 7 works on XP
+        LPDIRECTSOUND DirectSound;
+        if(DirectSoundCreate && SUCCEEDED(DirectSoundCreate(0, &DirectSound, 0)))
+        {
+            WAVEFORMATEX WaveFormat = {};
+            WaveFormat.wFormatTag = WAVE_FORMAT_PCM;
+            WaveFormat.nChannels = 2;
+            WaveFormat.nSamplesPerSec = SamplesPerSecond;
+            WaveFormat.wBitsPerSample = 16;
+            WaveFormat.nBlockAlign = (WaveFormat.nChannels*WaveFormat.wBitsPerSample) / 8;
+            WaveFormat.nAvgBytesPerSec = WaveFormat.nSamplesPerSec*WaveFormat.nBlockAlign;
+            WaveFormat.cbSize = 0;
+            
+            if(SUCCEEDED(DirectSound->SetCooperativeLevel(Window, DSSCL_PRIORITY)))
+            {
+                DSBUFFERDESC BufferDescription = {};
+                BufferDescription.dwSize = sizeof(BufferDescription);
+                BufferDescription.dwFlags = DSBCAPS_PRIMARYBUFFER;
+            
+                // NOTE: "Create" a primary buffer
+                LPDIRECTSOUNDBUFFER PrimaryBuffer;
+                if(SUCCEEDED(DirectSound->CreateSoundBuffer(&BufferDescription, &PrimaryBuffer, 0)))
+                {
+                    HRESULT Error = PrimaryBuffer->SetFormat(&WaveFormat);
+                    if(SUCCEEDED(Error))
+                    {
+                        // NOTE: Setting the format
+                        OutputDebugStringA("Primary buffer was set.\n");
+                    }
+                    else
+                    {
+                        // TODO: Diagnostic
+                    }
+                }
+                else
+                {
+                    // TODO: Diagnostic
+                }
+            }
+            else
+            {
+                // TODO: Diagnostic
+            }
+
+            // TODO: DSBCAPS_GLOBALFOCUS?
+            // TODO: DSBCAPS_GETCURRENTPOSITION2
+            DSBUFFERDESC BufferDescription = {};
+            BufferDescription.dwSize = sizeof(BufferDescription);
+            BufferDescription.dwFlags = DSBCAPS_GETCURRENTPOSITION2;
+#if BUILD_INTERNAL
+            BufferDescription.dwFlags |= DSBCAPS_GLOBALFOCUS;
+#endif
+            BufferDescription.dwBufferBytes = BufferSize;
+            BufferDescription.lpwfxFormat = &WaveFormat;
+            HRESULT Error = DirectSound->CreateSoundBuffer(&BufferDescription, &GlobalSecondaryBuffer, 0);
+            if(SUCCEEDED(Error))
+            {
+                OutputDebugStringA("Secondary buffer create successfully.\n");
+            }
+        }
+        else
+        {
+            // TODO: Diagnostic
+        }
+    }
+}
 
 #define WIN32_RUINENGLASS_H
 #endif
