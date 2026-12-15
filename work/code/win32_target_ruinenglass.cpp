@@ -89,7 +89,6 @@ internal f32
 Win32ProcessStickValue(SHORT Value, SHORT DeadZoneThreshold)
 {
     f32 Result = 0;
-    
     if(Value < -DeadZoneThreshold)
     {
         Result = (f32)((Value + DeadZoneThreshold) / (32768.0f - DeadZoneThreshold));
@@ -102,12 +101,32 @@ Win32ProcessStickValue(SHORT Value, SHORT DeadZoneThreshold)
     return(Result);
 }
 
+internal f32
+Win32ProcessTriggerValue(BYTE Value, SHORT DeadZoneThreshold)
+{
+    f32 Result = 0;
+    if(Value > DeadZoneThreshold)
+    {
+        Result = (f32)((Value - DeadZoneThreshold) / (255.0f - DeadZoneThreshold));
+    }
+
+    return(Result);
+}
+
+internal void
+Win32SetControllerVibration(void)
+{
+    XINPUT_VIBRATION Vibration;
+    Vibration.wLeftMotorSpeed = 6000;
+    Vibration.wRightMotorSpeed = 6000;
+    XInputSetState(0, &Vibration);
+}
+
 //
 //
 //
 
-// NOTE: This follows Raymond Chen's prescription for fullscreen toggling
-// https://devblogs.microsoft.com/oldnewthing/20100412-00/?p=14353
+// RESOURCE(Raymond Chen): https://devblogs.microsoft.com/oldnewthing/20100412-00/?p=14353
 internal void
 ToggleFullscreen(HWND Window)
 {
@@ -203,7 +222,15 @@ Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardC
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->RightShoulder, IsDown);
                     }
-                    else if(VKCode == VK_UP)
+                    else if(VKCode == 'R')
+                    {
+                        Win32ProcessKeyboardMessage(&KeyboardController->LeftTrigger, IsDown);
+                    }
+                    else if(VKCode == 'F')
+                    {
+                        Win32ProcessKeyboardMessage(&KeyboardController->RightTrigger, IsDown);
+                    }
+                    else if(VKCode == 'M') // TODO: Hook this into the camera system
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->ActionUp, IsDown);
                     }
@@ -229,13 +256,6 @@ Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardC
                     }
 #if BUILD_INTERNAL
                     // NOTE: Don't pause while pressing keys, will keyboard assert
-                    else if(VKCode == 'P')
-                    {
-                        if(IsDown)
-                        {
-                            GlobalPause = !GlobalPause;
-                        }
-                    }
                     else if(VKCode == 'L') // TODO: Add Debug system with buttons?
                     {
                         if(IsDown)
@@ -267,13 +287,20 @@ Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardC
                         }
                     }
 #endif
-                    if(IsDown)
+
+                    if(IsDown && AltKeyWasDown)
                     {
-                        if((VKCode == VK_F4) && AltKeyWasDown)
+                        if(VKCode == 'P')
+                        {
+                            GlobalPause = !GlobalPause;
+                        }
+
+                        if(VKCode == VK_F4)
                         {
                             GlobalRunning = false;
                         }
-                        if((VKCode == VK_RETURN) && AltKeyWasDown)
+
+                        if(VKCode == VK_RETURN)
                         {
                             if(Message.hwnd)
                             {
@@ -728,6 +755,9 @@ wWinMain(HINSTANCE Instance,
                         {
                             TIMED_BLOCK("XBox Controllers");
 
+                            // IMPORTANT: Currently you have to plug
+                            // the controller first before starting
+                            // the game. Change this to at any time?
                             // TODO: Need to not poll disconnected controllers to avoid
                             // xinput framerate hit on older libraries
                             // TODO: Should we poll this more frequently?
@@ -750,65 +780,108 @@ wWinMain(HINSTANCE Instance,
                                     NewController->IsConnected = true;
                                     NewController->IsAnalog = OldController->IsAnalog;
 
-                                    // NOTE: This controller is plugged in
-                                    // NOTE: See if ControllerState.dwPacketNumber increments too rapidly
+                                    // COULDDO: See if ControllerState.dwPacketNumber increments too rapidly
                                     XINPUT_GAMEPAD *Pad = &ControllerState.Gamepad;
 
-                                    // TODO: This is a square deadzone, check XInput to verify
-                                    // that the deadzone is "round". Do right_thumb too!
-                                    // XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE
-                                    NewController->StickAverage.x = Win32ProcessStickValue(
+                                    // COULDDO: This is a square deadzone, check XInput to verify
+                                    // that the deadzone is "round".
+                                    NewController->LStickAverage.x = Win32ProcessStickValue(
                                         Pad->sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-                                    NewController->StickAverage.y = Win32ProcessStickValue(
+                                    NewController->LStickAverage.y = Win32ProcessStickValue(
                                         Pad->sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+                                    NewController->RStickAverage.x = Win32ProcessStickValue(
+                                        Pad->sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+                                    NewController->RStickAverage.y = Win32ProcessStickValue(
+                                        Pad->sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
 
-                                    if((NewController->StickAverage.x != 0.0f) ||
-                                       (NewController->StickAverage.y != 0.0f))
+                                    NewController->LTriggerAverage = Win32ProcessTriggerValue(
+                                        Pad->bLeftTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
+                                    NewController->RTriggerAverage = Win32ProcessTriggerValue(
+                                        Pad->bRightTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
+
+                                    if(Global_Simulation_Vibration)
+                                    {
+                                        if(NewController->IsVibration)
+                                        {
+                                            Win32SetControllerVibration();
+                                        }
+                                    }
+
+                                    if((NewController->LStickAverage.x != 0.0f) ||
+                                       (NewController->LStickAverage.y != 0.0f) ||
+                                       (NewController->RStickAverage.x != 0.0f) ||
+                                       (NewController->RStickAverage.y != 0.0f))
                                     {
                                         NewController->IsAnalog = true;
                                     }
 
                                     if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_UP)
                                     {
-                                        NewController->StickAverage.y = 1.0f;
+                                        NewController->LStickAverage.y = 1.0f;
                                         NewController->IsAnalog = false;
                                     }
 
                                     if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_DOWN)
                                     {
-                                        NewController->StickAverage.y = -1.0f;
+                                        NewController->LStickAverage.y = -1.0f;
                                         NewController->IsAnalog = false;
                                     }
 
                                     if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_LEFT)
                                     {
-                                        NewController->StickAverage.x = -1.0f;
+                                        NewController->LStickAverage.x = -1.0f;
                                         NewController->IsAnalog = false;
                                     }
 
                                     if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)
                                     {
-                                        NewController->StickAverage.x = 1.0f;
+                                        NewController->LStickAverage.x = 1.0f;
                                         NewController->IsAnalog = false;
                                     }
 
                                     f32 Threshold = 0.5f;
                                     Win32ProcessXInputDigitalButton(
-                                        (NewController->StickAverage.x < -Threshold) ? 1 : 0,
+                                        (NewController->LStickAverage.x < -Threshold) ? 1 : 0,
                                         &OldController->MoveLeft, 1,
                                         &NewController->MoveLeft);
                                     Win32ProcessXInputDigitalButton(
-                                        (NewController->StickAverage.x > Threshold) ? 1 : 0,
+                                        (NewController->LStickAverage.x > Threshold) ? 1 : 0,
                                         &OldController->MoveRight, 1,
                                         &NewController->MoveRight);
                                     Win32ProcessXInputDigitalButton(
-                                        (NewController->StickAverage.y < -Threshold) ? 1 : 0,
+                                        (NewController->LStickAverage.y < -Threshold) ? 1 : 0,
                                         &OldController->MoveDown, 1,
                                         &NewController->MoveDown);
                                     Win32ProcessXInputDigitalButton(
-                                        (NewController->StickAverage.y > Threshold) ? 1 : 0,
+                                        (NewController->LStickAverage.y > Threshold) ? 1 : 0,
                                         &OldController->MoveUp, 1,
                                         &NewController->MoveUp);
+
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->RStickAverage.x < -Threshold) ? 1 : 0,
+                                        &OldController->LookLeft, 1,
+                                        &NewController->LookLeft);
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->RStickAverage.x > Threshold) ? 1 : 0,
+                                        &OldController->LookRight, 1,
+                                        &NewController->LookRight);
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->RStickAverage.y < -Threshold) ? 1 : 0,
+                                        &OldController->LookDown, 1,
+                                        &NewController->LookDown);
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->RStickAverage.y > Threshold) ? 1 : 0,
+                                        &OldController->LookUp, 1,
+                                        &NewController->LookUp);
+
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->LTriggerAverage < -Threshold) ? 1 : 0,
+                                        &OldController->LeftTrigger, 1,
+                                        &NewController->LeftTrigger);
+                                    Win32ProcessXInputDigitalButton(
+                                        (NewController->RTriggerAverage > Threshold) ? 1 : 0,
+                                        &OldController->RightTrigger, 1,
+                                        &NewController->RightTrigger);
 
                                     Win32ProcessXInputDigitalButton(Pad->wButtons,
                                                                     &OldController->ActionDown, XINPUT_GAMEPAD_A,

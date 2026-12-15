@@ -70,7 +70,7 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
                 if(Controller->IsAnalog)
                 {
                     // NOTE: Use analog movement tuning
-                    ConHero->ddP = Controller->StickAverage;
+                    ConHero->ddP = Controller->LStickAverage;
                 }
                 else
                 {
@@ -161,22 +161,22 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
                     }
                 }
 
-                if(Controller->ActionUp.EndedDown)
-                {
-                    Attacked = true;
-                    dSword = V2(0.0f, 1.0f);
-                }
-                if(Controller->ActionDown.EndedDown)
+//                if(WentDown(Controller->ActionUp))
+//                {
+//                    Attacked = true;
+//                    dSword = V2(0.0f, 1.0f);
+//                }
+                if(WentDown(Controller->ActionDown))
                 {
                     Attacked = true;
                     dSword = V2(0.0f, -1.0f);
                 }
-                if(Controller->ActionLeft.EndedDown)
+                if(WentDown(Controller->ActionLeft))
                 {
                     Attacked = true;
                     dSword = V2(-1.0f, 0.0f);
                 }
-                if(Controller->ActionRight.EndedDown)
+                if(WentDown(Controller->ActionRight))
                 {
                     Attacked = true;
                     dSword = V2(1.0f, 0.0f);

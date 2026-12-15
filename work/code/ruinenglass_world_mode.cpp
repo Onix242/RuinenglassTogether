@@ -776,6 +776,7 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         MouseP = Input->Mouse;
         v3 dMouseP = MouseP - V3(WorldMode->LastMouseP, 0);
 
+        // TODO: Pass controller buttons to sim() with executebrain()!
         if(Input->AltDown)
         {
             if(IsDown(Input->MouseButtons[PlatformMouseButton_Left]))
@@ -851,7 +852,7 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
                                                     WorldCameraRect.Max.y - WorldCameraRect.Min.y));
     // NOTE: Effectively a culling value, want to set based on what renderer can see
     rect3 CameraBoundsInMeters = RectMinMax(V3(ScreenBounds.Min, 0.0f), V3(ScreenBounds.Max, 0.0f));
-    // NOTE: CHANGE: Look 3 floors below and 1 floor up -> 0 floor up (just delete max)
+    // NOTE: Look 3 floors below and 1 floor up -> 0 floor up (just delete max)
     CameraBoundsInMeters.Min.z = -3.0f*WorldMode->TypicalFloorHeight;
     CameraBoundsInMeters.Max.z =  1.0f*WorldMode->TypicalFloorHeight;
 
@@ -876,13 +877,9 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
             Work->WorldMode = WorldMode;
             Work->dt = Input->dtForFrame;
             Work->GameState = GameState;
-#if 1
+
             // NOTE: This is the multi-threaded path
             Platform.AddEntry(TranState->HighPriorityQueue, DoWorldSim, Work);
-#else
-            // NOTE: This is the single-threaded path
-            DoWorldSim(TranState->HighPriorityQueue, Work);
-#endif
         }
     }
     Platform.CompleteAllWork(TranState->HighPriorityQueue); // STUDY: Without this, it will crash!
