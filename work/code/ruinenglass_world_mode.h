@@ -48,7 +48,7 @@ struct world_mode
     random_series EffectsEntropy; // NOTE: This is entropy that does not effect gameplay
     particle_cache *ParticleCache;
 
-    v2 LastMouseP;
+    v3 LastMouseP;
     b32 UseDebugCamera;
 
     v3 DebugCameraControls;
@@ -70,7 +70,7 @@ struct world_sim_work
     game_state *GameState;
 };
 
-internal void PlayWorld(game_state *GameState, tran_state *TranState);
+internal void InitWorld(game_state *GameState, tran_state *TranState);
 
 #define RUINENGLASS_WORLD_MODE_H
 #endif

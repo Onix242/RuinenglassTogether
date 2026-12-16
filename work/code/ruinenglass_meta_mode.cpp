@@ -15,14 +15,14 @@ CheckForMetaInput(game_state *GameState, tran_state *TranState, game_input *Inpu
     foreach(u32, ControllerIndex, Input->Controllers)
     {
         game_controller_input *Controller = GetController(Input, ControllerIndex);
-        if(WentDown(Controller->Back))
+        if(TapDown(Controller->Back))
         {
             Input->QuitRequested = true;
             break;
         }
-        else if(WentDown(Controller->Start))
+        else if(TapDown(Controller->Start))
         {
-            PlayWorld(GameState, TranState);
+            InitWorld(GameState, TranState);
             Result = true;
             break;
         }

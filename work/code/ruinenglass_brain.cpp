@@ -54,12 +54,11 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
             entity *Glove = Parts->Glove;
 
             v2 dSword = {};
-//                f32 dZ = 0.0f;
             b32 Exited = false;
             b32 DebugSpawn = false;
             b32 Attacked = false;
 
-            // TODO: CASEY's hunch is to move input out so brains
+            // COULDDO: HmH CASEY's hunch is to move input out so brains
             // isn't direct from input; input baked down isn't ideal.
             if(Input)
             {
@@ -76,62 +75,62 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
                 {
                     f32 Recenter = 0.5f;
                     // NOTE: Use digital movement tuning
-                    if(WentDown(Controller->MoveUp))
+                    if(TapDown(Controller->MoveUp))
                     {
                         ConHero->ddP = V2(0, 1);
                         ConHero->RecenterTimer = Recenter;
                     }
-                    if(WentDown(Controller->MoveDown))
+                    if(TapDown(Controller->MoveDown))
                     {
                         ConHero->ddP = V2(0, -1);
                         ConHero->RecenterTimer = Recenter;
                     }
-                    if(WentDown(Controller->MoveLeft))
+                    if(TapDown(Controller->MoveLeft))
                     {
                         ConHero->ddP = V2(-1, 0);
                         ConHero->RecenterTimer = Recenter;
                     }
-                    if(WentDown(Controller->MoveRight))
+                    if(TapDown(Controller->MoveRight))
                     {
                         ConHero->ddP = V2(1, 0);
                         ConHero->RecenterTimer = Recenter;
                     }
 
-                    if(!IsDown(Controller->MoveLeft) &&
-                       !IsDown(Controller->MoveRight))
+                    if(!HoldDown(Controller->MoveLeft) &&
+                       !HoldDown(Controller->MoveRight))
                     {
                         ConHero->ddP.x = 0.0f;
-                        if(IsDown(Controller->MoveUp))
+                        if(HoldDown(Controller->MoveUp))
                         {
                             ConHero->ddP.y = 1.0f;
                         }
-                        if(IsDown(Controller->MoveDown))
+                        if(HoldDown(Controller->MoveDown))
                         {
                             ConHero->ddP.y = -1.0f;
                         }
                     }
 
-                    if(!IsDown(Controller->MoveUp) &&
-                       !IsDown(Controller->MoveDown))
+                    if(!HoldDown(Controller->MoveUp) &&
+                       !HoldDown(Controller->MoveDown))
                     {
                         ConHero->ddP.y = 0.0f;
-                        if(IsDown(Controller->MoveLeft))
+                        if(HoldDown(Controller->MoveLeft))
                         {
                             ConHero->ddP.x = -1.0f;
                         }
-                        if(IsDown(Controller->MoveRight))
+                        if(HoldDown(Controller->MoveRight))
                         {
                             ConHero->ddP.x = 1.0f;
                         }
                     }
 
-                    if(WentDown(Controller->Start))
+                    if(TapDown(Controller->Start))
                     {
                         DebugSpawn = true;
                     }
                 }
 
-                if(Head && WentDown(Controller->Start))
+                if(Head && TapDown(Controller->Start))
                 {
                     entity *ClosestHero = 0;
                     f32 ClosestHeroDSq = Sqr(10.0f); // NOTE: 10m maximum search, same as sqrt
@@ -161,22 +160,22 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
                     }
                 }
 
-//                if(WentDown(Controller->ActionUp))
+//                if(TapDown(Controller->ActionUp))
 //                {
 //                    Attacked = true;
 //                    dSword = V2(0.0f, 1.0f);
 //                }
-                if(WentDown(Controller->ActionDown))
+                if(TapDown(Controller->ActionDown))
                 {
                     Attacked = true;
                     dSword = V2(0.0f, -1.0f);
                 }
-                if(WentDown(Controller->ActionLeft))
+                if(TapDown(Controller->ActionLeft))
                 {
                     Attacked = true;
                     dSword = V2(-1.0f, 0.0f);
                 }
-                if(WentDown(Controller->ActionRight))
+                if(TapDown(Controller->ActionRight))
                 {
                     Attacked = true;
                     dSword = V2(1.0f, 0.0f);
@@ -187,7 +186,7 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
                     Attacked = false;
                 }
 
-                if(WentDown(Controller->Back))
+                if(TapDown(Controller->Back))
                 {
                     Exited = true;
                 }
@@ -423,7 +422,7 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
 
         case Type_brain_floaty_thing_for_now:
         {
-            // TODO: Think about what this stuff should
+            // COULDDO: Think about what this stuff should
             // mean or does mean or will mean?
             //Entity->P.z += 0.05f*Cos(Entity->tBob);
             //Entity->tBob += dt;
@@ -460,3 +459,4 @@ ExecuteBrain(game_state *GameState, random_series *Entropy, game_input *Input,
         InvalidDefaultCase;
     }
 }
+
