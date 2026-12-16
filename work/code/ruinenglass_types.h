@@ -366,6 +366,10 @@ union v2
     };
     struct
     {
+        f32 Avg, t;
+    };
+    struct
+    {
         f32 Min, Max;
     };
     struct

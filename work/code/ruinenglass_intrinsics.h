@@ -158,6 +158,13 @@ Round(f32 F32)
     return(Result);
 }
 
+inline v2
+Round(v2 Value)
+{
+    v2 Result = {Round(Value.x), Round(Value.y)};
+    return(Result);
+}
+
 internal s32
 RoundF32ToS32(f32 F32)
 {
