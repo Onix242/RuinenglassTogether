@@ -449,6 +449,7 @@ InitWorld(game_state *GameState, tran_state *TranState)
     RandomSeed(&PCG, 1234);
     WorldMode->EffectsEntropy = PCG;
     WorldMode->TypicalFloorHeight = 5.0f;
+    WorldMode->DebugCameraControls.Pitch = Pi32*0.15f;
 
     // NOTE: Picked dimensions roughly based on the camera/room!
     v3 WorldChunkDimInMeters = V3(17.0f*1.4f, 9.0f*1.4f, WorldMode->TypicalFloorHeight);
@@ -744,6 +745,7 @@ PLATFORM_WORK_QUEUE_CALLBACK(DoWorldSim)
     // TODO: It's inefficient to reallocate every time - this should
     // be something that's passed in as a property of the worker thread
     memory_arena Arena = {};
+    DEFER_REF(Clear(&Arena));
 
     world_sim_work *Work = (world_sim_work *)Data;
 
@@ -756,8 +758,6 @@ PLATFORM_WORK_QUEUE_CALLBACK(DoWorldSim)
     Sim(&WorldSim, Work->WorldMode->TypicalFloorHeight, &World->GameEntropy,
         Work->dt, V4(0, 0, 0, 0), Work->GameState, 0, 0, 0, 0);
     EndSim(&WorldSim, World);
-
-    Clear(&Arena);
 }
 
 internal b32
@@ -790,6 +790,7 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         // in. The amount you move is proportional by how far you are
         // = feels uniform
         // COULDDO: When hit map, zoom out camera? Or start zoomed out?
+        // TODO: Fix scroll wheel default!
         game_controller_input *Controller = GetController(Input, 0);
         if(TapDown(Controller->ActionUp))
         {

@@ -8,6 +8,7 @@
    ======================================================================== */
 
 #include "config.h"
+#include "achievements.h"
 
 #ifdef __cplusplus
 CExternStart

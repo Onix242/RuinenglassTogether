@@ -79,6 +79,8 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         TranState->Assets = AllocateGameAssets(Megabytes(256), TranState, &Memory->TextureOpQueue);
 
         // TODO: Without proper timestepping, audio messes up!
+        // TODO: Audio cuts shorts abruptly after ~1min? I think audio
+        // chunking isn't working as intended
         // GameState->Music = PlaySound(&GameState->AudioState, GetFirstSoundFrom(TranState->Assets, Asset_Music));
     }
 
@@ -152,7 +154,6 @@ GAME_GET_SOUND_SAMPLES(GameGetSoundSamples)
 {
     game_state *GameState = Memory->GameState;
     tran_state *TranState = Memory->TranState;
-    //GameOutputSound(GameState, SoundBuffer, 400);
 
     OutputPlayingSounds(&GameState->AudioState, SoundBuffer, TranState->Assets, &TranState->TranArena);
 }

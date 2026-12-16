@@ -54,58 +54,53 @@ Win32GetLastWriteTime(char *FileName)
     return(LastWriteTime);
 }
 
-internal win32_game_code
-Win32LoadGameCode(string SourceDLLName, string TempDLLName, string LockFileName)
-{
-    win32_game_code Result = {};
-
-    WIN32_FILE_ATTRIBUTE_DATA Ignored;
-    if(!GetFileAttributesExA((char *)LockFileName.Data, GetFileExInfoStandard, &Ignored))
-    {
-        Result.DLLLastWriteTime = Win32GetLastWriteTime((char *)SourceDLLName.Data);
-    
-        CopyFile((char *)SourceDLLName.Data, (char *)TempDLLName.Data, FALSE);
-    
-        Result.GameCodeDLL = LoadLibraryA((char *)TempDLLName.Data);
-        if(Result.GameCodeDLL)
-        {
-            Result.UpdateAndRender = (game_update_and_render *)
-                GetProcAddress(Result.GameCodeDLL, "GameUpdateAndRender");
-
-            Result.GetSoundSamples = (game_get_sound_samples *)
-                GetProcAddress(Result.GameCodeDLL, "GameGetSoundSamples");
-
-            Result.DEBUGFrameEnd = (debug_game_frame_end *)
-                GetProcAddress(Result.GameCodeDLL, "DEBUGGameFrameEnd");
-
-            Result.IsValid = (Result.UpdateAndRender &&
-                              Result.GetSoundSamples &&
-                              Result.DEBUGFrameEnd);
-        }
-    }
-
-    if(!Result.IsValid)
-    {
-        Result.UpdateAndRender = 0;
-        Result.GetSoundSamples = 0;
-        Result.DEBUGFrameEnd = 0;
-    }
-    
-    return(Result);
-}
-
 internal void
 Win32UnloadGameCode(win32_game_code *GameCode)
 {
-    if(GameCode->GameCodeDLL)
+    if(GameCode->DLL)
     {
-        FreeLibrary(GameCode->GameCodeDLL);
-        GameCode->GameCodeDLL = 0;
+        FreeLibrary(GameCode->DLL);
+        GameCode->DLL = 0;
     }
 
     GameCode->IsValid = false;
-    GameCode->UpdateAndRender = 0;
-    GameCode->GetSoundSamples = 0;
+    ZeroArray(Len(Win32GameFunctionTableNames), GameCode->Function.Signatures);
+}
+
+internal void
+Win32LoadGameCode(win32_game_code *GameCode)
+{
+    WIN32_FILE_ATTRIBUTE_DATA Ignored;
+    if(!GetFileAttributesExA(GameCode->Path.Lock.FileName, GetFileExInfoStandard, &Ignored))
+    {
+        GameCode->DLLLastWriteTime = Win32GetLastWriteTime(GameCode->Path.Game.FileName);
+    
+        CopyFile(GameCode->Path.Game.FileName, GameCode->Path.Temp.FileName, FALSE);
+
+        GameCode->DLL = LoadLibraryA(GameCode->Path.Temp.FileName);
+        if(GameCode->DLL)
+        {
+            GameCode->IsValid = true;
+            forN(u32, FunctionIndex, Len(Win32GameFunctionTableNames))
+            {
+                void *Function = GetProcAddress(GameCode->DLL, (char *)GameCode->Function.Names[FunctionIndex].Data);
+                if(Function)
+                {
+                    GameCode->Function.Signatures[FunctionIndex] = Function;
+                }
+                else
+                {
+                    // TODO(chowie): Display error message here?
+                    GameCode->IsValid = false;
+                }
+            }
+        }
+    }
+
+    if(!GameCode->IsValid)
+    {
+        Win32UnloadGameCode(GameCode);
+    }
 }
 
 //

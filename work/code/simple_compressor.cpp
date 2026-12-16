@@ -156,6 +156,8 @@ ReadEntireFileIntoMemory(char *Filename)
     FILE *File = fopen(Filename, "rb"); // STUDY: "r" = read in ASCII, "rb" read in binary; other will do weird translation of the data
     if(File)
     {
+        DEFER(fclose(File));
+
         fseek(File, 0, SEEK_END);
         // TODO: 64-bit safe file size in CRT?
         Result.Size = ftell(File);
@@ -163,8 +165,6 @@ ReadEntireFileIntoMemory(char *Filename)
 
         Result.Contents = (u8 *)malloc(Result.Size);
         fread(Result.Contents, Result.Size, 1, File);
-        
-        fclose(File);
     }
     else
     {
