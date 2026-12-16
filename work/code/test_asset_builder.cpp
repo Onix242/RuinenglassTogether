@@ -8,6 +8,8 @@
     
 #include "test_asset_builder.h"
 
+#define BITMAP_BYTES_PER_PIXEL 4
+
 #pragma pack(push, 1)
 struct bitmap_header
 {

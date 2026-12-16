@@ -22,7 +22,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 /*
   NOTE: Services that the platform layer provides to the game.
 */
-#if BUILD_INTERNAL
+
 /*
   IMPORTANT:
 
@@ -36,6 +36,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
   game, or temp file and delete the old file and rename it in its
   place. Rename would have to fail.
 */
+#if BUILD_INTERNAL
 
 typedef struct debug_platform_memory_stats
 {
@@ -61,8 +62,6 @@ extern struct game_memory *DebugGlobalMemory;
 
 // Takes - timing, controller/keyboard input, bitmap buffer to use, sound buffer to use.
 
-#define BITMAP_BYTES_PER_PIXEL 4
-
 // NOTE: GPU's are good at unaligned format, no need to manually add padding!
 // STUDY: Textured vertices are provided to us by the system! We're writing to it!
 typedef struct textured_vertex
@@ -71,6 +70,7 @@ typedef struct textured_vertex
     v2 UV; // COULDDO: If textured coord will be 0-1 all of the time, you may not need to include it! They could just be inferred!
     u32 Colour; // NOTE: Packed RGBA in memory order (ABGR in little-endian)
 } textured_vertex;
+
 typedef struct game_render_commands
 {
     v2s Dim;
@@ -166,12 +166,9 @@ enum game_input_mouse_button
     PlatformMouseButton_Count,
 };
 
-// NOTE: Useful for mouse control buttons input mapping to not toggle
-// between states
 internal b32
 TapDown(game_button_state State)
 {
-    // NOTE: Had to down to up and up to down twice
     b32 Result = ((State.HalfTransitionCount > 1) ||
                   ((State.HalfTransitionCount == 1) && (State.EndedDown)));
     return(Result);

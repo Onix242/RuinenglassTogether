@@ -574,7 +574,7 @@ UpdateCameraForEntityMovement(game_camera *Camera, sim_region *SimRegion, world 
         if(TestEntity->CameraBehaviour)
         {
             b32 Pass = EntityOverlapsEntity(Entity, TestEntity);
-            if (TestEntity->CameraBehaviour & Camera_GeneralVelocityConstraint)
+            if(TestEntity->CameraBehaviour & Camera_GeneralVelocityConstraint)
             {
                 // STUDY: Previous pass needs to pass
                 Pass = Pass && IsInRange(TestEntity->CameraMinVelocity,
