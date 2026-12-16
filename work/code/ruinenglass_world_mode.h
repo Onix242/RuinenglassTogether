@@ -18,6 +18,13 @@
 // internal void AddCollisionRule(game_mode_world *WorldMode, u32 StorageIndexA, u32 StorageIndexB, b32 ShouldCollide);
 // internal void ClearCollisionRulesFor(game_mode_world *WorldMode, u32 StorageIndex);
 
+// TODO: Use type!
+enum game_camera_type
+{
+    Debug,
+    Player,
+    Map,
+};
 struct game_camera
 {
     entity_id FollowingEntityIndex;
@@ -49,8 +56,11 @@ struct world_mode
     particle_cache *ParticleCache;
 
     v3 LastMouseP;
+
+    // TODO: Switch to using game_camera?
     b32 UseDebugCamera;
-    s32 ScrollZ; // NOTE: Separate scroll option, -1 or 1
+    f32 TargetDolly; // = f32 TargetOffsetZ;
+    f32 ScrollZ; // NOTE: Independent for each camera, (separate scroll option, -1 or 1)
 
     v3 DebugCameraControls;
     v3 CameraControls;
