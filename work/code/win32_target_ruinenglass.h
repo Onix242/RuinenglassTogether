@@ -106,10 +106,44 @@ struct win32_sound_output
     u32 RunningSampleIndex;
     int BytesPerSample;
     DWORD SecondaryBufferSize;
-    DWORD SafetyBytes;
+    u32 LatencySampleCount;
+//    DWORD SafetyBytes;
     // TODO: BytesPerSecond field would make for easier computation
     // TODO: Should RunningSampleIndex be in bytes?
 };
+
+#define CO_INITIALIZE_EX(name) HRESULT WINAPI name(LPVOID pvReserved, DWORD dwCoInit)
+typedef CO_INITIALIZE_EX(co_initalize_ex);
+
+#define CO_CREATE_INSTANCE(name) HRESULT WINAPI name(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID *ppv)
+typedef CO_CREATE_INSTANCE(co_create_instance);
+
+// TODO(chowie): Generalise this?
+// NOTE(chowie): Sound functions are always loaded unlike game_functions!
+struct win32_loaded_sound_code
+{
+    char **FunctionNames;
+    void **Functions;
+};
+
+struct win32_sound_function_table
+{
+    // IMPORTANT(chowie): All callbacks can be null! Must check before
+    // calling, or check the IsValid in Win32LoadedGameCode
+    co_initalize_ex *CoInitializeEx;
+    co_create_instance *CoCreateInstance;
+};
+// TODO(chowie): Introspection to automatically expand here? Removing
+// the need to double-up calling function names!
+global char *Win32SoundFunctionTableNames[] =
+{
+    "CoInitializeEx",
+    "CoCreateInstance",
+};
+
+//
+// TODO: Remove!
+//
 
 struct win32_debug_time_marker
 {
@@ -144,9 +178,6 @@ X_INPUT_SET_STATE(XInputSetStateStub)
 }
 global x_input_set_state *XInputSetState_ = XInputSetStateStub;
 #define XInputSetState XInputSetState_
-
-#define DIRECT_SOUND_CREATE(name) HRESULT WINAPI name(LPCGUID pcGuidDevice, LPDIRECTSOUND *ppDS, LPUNKNOWN pUnkOuter)
-typedef DIRECT_SOUND_CREATE(direct_sound_create);
 
 //
 // Load DLL
@@ -185,82 +216,25 @@ Win32LoadXInput(void)
     }
 }
 
+// RESOURCE: https://kodi.wiki/view/Windows_audio_APIs
+// STUDY(chowie): WASAPI is COM! Stepping over the func looks though a jump table
 internal void
-Win32InitDSound(HWND Window, s32 SamplesPerSecond, s32 BufferSize)
+Win32LoadWASAPI(win32_loaded_sound_code *Loaded)
 {
-    // NOTE: Load the library
-    HMODULE DSoundLibrary = LoadLibraryA("dsound.dll");
-
-    if(DSoundLibrary)
+    HMODULE WASAPILibrary = LoadLibraryA("ole32.dll");
+    if(WASAPILibrary)
     {
-        // NOTE: Get a DirectSound object - co-operative mode
-        direct_sound_create *DirectSoundCreate = (direct_sound_create *)
-            GetProcAddress(DSoundLibrary, "DirectSoundCreate");
-
-        // TODO: Check DirectSound8 or 7 works on XP
-        LPDIRECTSOUND DirectSound;
-        if(DirectSoundCreate && SUCCEEDED(DirectSoundCreate(0, &DirectSound, 0)))
+        foreach(u32, FunctionIndex, Win32SoundFunctionTableNames)
         {
-            WAVEFORMATEX WaveFormat = {};
-            WaveFormat.wFormatTag = WAVE_FORMAT_PCM;
-            WaveFormat.nChannels = 2;
-            WaveFormat.nSamplesPerSec = SamplesPerSecond;
-            WaveFormat.wBitsPerSample = 16;
-            WaveFormat.nBlockAlign = (WaveFormat.nChannels*WaveFormat.wBitsPerSample) / 8;
-            WaveFormat.nAvgBytesPerSec = WaveFormat.nSamplesPerSec*WaveFormat.nBlockAlign;
-            WaveFormat.cbSize = 0;
-            
-            if(SUCCEEDED(DirectSound->SetCooperativeLevel(Window, DSSCL_PRIORITY)))
-            {
-                DSBUFFERDESC BufferDescription = {};
-                BufferDescription.dwSize = sizeof(BufferDescription);
-                BufferDescription.dwFlags = DSBCAPS_PRIMARYBUFFER;
-            
-                // NOTE: "Create" a primary buffer
-                LPDIRECTSOUNDBUFFER PrimaryBuffer;
-                if(SUCCEEDED(DirectSound->CreateSoundBuffer(&BufferDescription, &PrimaryBuffer, 0)))
-                {
-                    HRESULT Error = PrimaryBuffer->SetFormat(&WaveFormat);
-                    if(SUCCEEDED(Error))
-                    {
-                        // NOTE: Setting the format
-                        OutputDebugStringA("Primary buffer was set.\n");
-                    }
-                    else
-                    {
-                        // TODO: Diagnostic
-                    }
-                }
-                else
-                {
-                    // TODO: Diagnostic
-                }
-            }
-            else
-            {
-                // TODO: Diagnostic
-            }
+            // TODO(chowie): Check for failure?
+            Loaded->Functions[FunctionIndex] = GetProcAddress(WASAPILibrary, Loaded->FunctionNames[FunctionIndex]);
+        }
 
-            // TODO: DSBCAPS_GLOBALFOCUS?
-            // TODO: DSBCAPS_GETCURRENTPOSITION2
-            DSBUFFERDESC BufferDescription = {};
-            BufferDescription.dwSize = sizeof(BufferDescription);
-            BufferDescription.dwFlags = DSBCAPS_GETCURRENTPOSITION2;
-#if BUILD_INTERNAL
-            BufferDescription.dwFlags |= DSBCAPS_GLOBALFOCUS;
-#endif
-            BufferDescription.dwBufferBytes = BufferSize;
-            BufferDescription.lpwfxFormat = &WaveFormat;
-            HRESULT Error = DirectSound->CreateSoundBuffer(&BufferDescription, &GlobalSecondaryBuffer, 0);
-            if(SUCCEEDED(Error))
-            {
-                OutputDebugStringA("Secondary buffer create successfully.\n");
-            }
-        }
-        else
-        {
-            // TODO: Diagnostic
-        }
+        // TODO(chowie): Logging/Diagnostic
+    }
+    else
+    {
+        OutputDebugStringA("Ole32 failed to load. Sound will not play!\n");
     }
 }
 
