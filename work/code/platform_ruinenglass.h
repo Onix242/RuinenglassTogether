@@ -169,7 +169,7 @@ enum game_input_mouse_button
 // NOTE: Useful for mouse control buttons input mapping to not toggle
 // between states
 internal b32
-WentDown(game_button_state State)
+TapDown(game_button_state State)
 {
     // NOTE: Had to down to up and up to down twice
     b32 Result = ((State.HalfTransitionCount > 1) ||
@@ -178,7 +178,7 @@ WentDown(game_button_state State)
 }
 
 internal b32
-IsDown(game_button_state State)
+HoldDown(game_button_state State)
 {
     b32 Result = (State.EndedDown);
     return(Result);

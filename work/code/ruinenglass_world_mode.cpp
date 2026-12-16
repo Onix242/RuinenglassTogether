@@ -428,9 +428,8 @@ AddPlayer(world_mode *WorldMode, sim_region *SimRegion, traversable_reference St
     WorldMode->CreationRegion = 0;
 }
 
-// NOTE: World gen
 internal void
-PlayWorld(game_state *GameState, tran_state *TranState)
+InitWorld(game_state *GameState, tran_state *TranState)
 {
     SetGameMode(GameState, TranState, GameMode_World);
 
@@ -458,6 +457,7 @@ PlayWorld(game_state *GameState, tran_state *TranState)
     WorldMode->CreationRegion = BeginWorldChange(&TranState->TranArena, WorldMode->World,
                                                  NullOrigin, NullRect, 0);
 
+    // NOTE: World gen
     u32 DoorDirection = 0;
     s32 ScreenBaseX = 0;
     s32 ScreenBaseY = 0;
@@ -659,7 +659,7 @@ CheckForJoiningPlayers(game_input *Input, game_state *GameState,
             controlled_hero *ConHero = GameState->ControlledHeroes + ControllerIndex;
             if(ConHero->BrainID.Value == 0)
             {
-                if(WentDown(Controller->Start))
+                if(TapDown(Controller->Start))
                 {
                     *ConHero = {};
                     traversable_reference Traversable;
@@ -683,16 +683,13 @@ internal world_sim
 BeginSim(memory_arena *TempArena, world *World, world_p SimCenterP, rect3 SimBounds, f32 dt)
 {
     world_sim Result = {};
-
     // TODO: How big should we expand here?
-    // TODO: Simulate upper floors etc?
     // NOTE: Don't expand in Z more than have to
     temporary_memory SimMemory = BeginTemporaryMemory(TempArena);
-
     sim_region *SimRegion = BeginWorldChange(TempArena, World, SimCenterP, SimBounds, dt);
 
-    Result.SimRegion = SimRegion;
     Result.SimMemory = SimMemory;
+    Result.SimRegion = SimRegion;
 
     return(Result);
 }
@@ -769,60 +766,64 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
     Clear(RenderGroup, FogColour); // NOTE: Clear should always be before camera xform
 
     v3 CameraOffset = V3(0, 0, WorldMode->Camera.OffsetZ);
-
     v3 MouseP = {};
     if(Input)
     {
         MouseP = Input->Mouse;
-        v3 dMouseP = MouseP - V3(WorldMode->LastMouseP, 0);
+        v3 dMouseP = MouseP - WorldMode->LastMouseP;
 
-        // TODO: Pass controller buttons to sim() with executebrain()!
-        if(Input->AltDown)
+        // COULDDO: Once camera is more formalised, Multiple
+        // controllers need to pass in controller index and link to
+        // the brain! So pass controller buttons to sim() with
+        // executebrain()! It works, BUT! Maybe it's a bad idea to
+        // store input into brains?
+        // COULDDO: Zoom out different step notches?
+        // f32 ZoomSpeed = (CameraOffset.z + WorldMode->DebugCameraControls.Dolly)*0.15f;
+        // WorldMode->DebugCameraControls.Dolly += ZoomSpeed*dMouseP.z;
+        // STUDY: Above is Poor man's differential eq, the same amount
+        // you move is less when you're further away, 3D software like
+        // Maya is bad where you try to zoom into the object and clip
+        // in. The amount you move is proportional by how far you are
+        // = feels uniform
+        // COULDDO: When hit map, zoom out camera? Or start zoomed out?
+        game_controller_input *Controller = GetController(Input, 0);
+        if(TapDown(Controller->ActionUp))
         {
-            if(IsDown(Input->MouseButtons[PlatformMouseButton_Left]))
+            WorldMode->UseDebugCamera = !WorldMode->UseDebugCamera;
+        }
+        else if(WorldMode->UseDebugCamera)
+        {
+            if(HoldDown(Input->MouseButtons[PlatformMouseButton_Left]))
             {
                 f32 RotSpeed = 0.001f*Pi32;
                 WorldMode->DebugCameraControls.Orbit -= RotSpeed*dMouseP.x;
                 WorldMode->DebugCameraControls.Pitch += RotSpeed*dMouseP.y;
+                // COULDDO: Tune this value if people feel too dizzy/sick rotating in 3D
+                // For Repligrams = Pi32*0.6f
+                // For MapInspection = Pi32*0.4f
+                WorldMode->DebugCameraControls.Pitch = Clamp(0, WorldMode->DebugCameraControls.Pitch, Pi32*0.6f);
             }
-            else
+            else if(WorldMode->LastMouseP.z != dMouseP.z)
             {
-                 // NOTE(chowie): Mousewheel when zooming
-                WorldMode->DebugCameraControls.Dolly = -CameraOffset.z*0.15f*dMouseP.z;
+                f32 ZoomSpeed = Lerp(WorldMode->LastMouseP.z, dMouseP.z*0.005f, WorldMode->DebugCameraControls.Dolly);
+                WorldMode->DebugCameraControls.Dolly = Clamp(0, WorldMode->DebugCameraControls.Dolly + ZoomSpeed, 20);
             }
-
-            if(WentDown(Input->MouseButtons[PlatformMouseButton_Right]))
-            {
-                WorldMode->UseDebugCamera = !WorldMode->UseDebugCamera;
-            }
-        }
-
-        if(Input->ControlDown)
-        {
-            if(IsDown(Input->MouseButtons[PlatformMouseButton_Middle]))
-            {
-                // STUDY: Poor man's differential eq, the same amount you
-                // move is less when you're further away, 3D software like
-                // Maya is bad where you try to zoom into the object and
-                // clip in. The amount you move is proportional by how far
-                // you are = feels uniform
-                f32 ZoomSpeed = (CameraOffset.z + WorldMode->DebugCameraControls.Dolly)*0.005f;
-                WorldMode->DebugCameraControls.Dolly -= ZoomSpeed*dMouseP.y;
-            }
-//            else if(WentDown(Input->MouseButtons[PlatformMouseButton_Right]))
+            // TODO(chowie): Reset camera to original position
+//            else if(TapDown(Input->MouseButtons[PlatformMouseButton_Right]))
 //            {
-//                // NOTE(chowie): Reset camera to original position
-//                WorldMode->DebugCameraControls = {0.025f*Pi32, 0, 0};
+//                WorldMode->DebugCameraControls = {0, 0, 0};
+//                WorldMode->LastMouseP = {};
 //            }
         }
 
-        WorldMode->LastMouseP = MouseP.xy;
-    }
+        WorldMode->LastMouseP = MouseP;
+     }
     SET_DEBUG_MOUSE_P(MouseP.xy);
 
     world *World = WorldMode->World;
 
-    camera_params Camera = GetStandardCameraParams(WinDim.Width, 0.6f);
+    f32 FocalLength = 0.6f;
+    camera_params Camera = GetStandardCameraParams(WinDim.Width, FocalLength);
     WorldMode->CameraControls = {0.025f*Pi32, 0, 0};
 
     m4x4 CameraOrientation = ZRotation(WorldMode->CameraControls.Orbit)*XRotation(WorldMode->CameraControls.Pitch);

@@ -47,8 +47,8 @@ global LPDIRECTSOUNDBUFFER GlobalSecondaryBuffer;
 global s64 GlobalPerfCountFrequency;
 global b32 GlobalVulkanRenderer;
 global b32 GlobalRunning;
-global s32 MouseWheelZ;
-global b32 GlobalPause;
+global s32 GlobalMouseWheelZ;
+global b32 GlobalPause; // TODO: Fix! Currently blacks the screen render.
 global b32 DEBUGGlobalShowCursor;
 global WINDOWPLACEMENT GlobalWindowPosition = {sizeof(GlobalWindowPosition)};
 
@@ -198,43 +198,43 @@ Win32ProcessPendingMessages(win32_state *State, game_controller_input *KeyboardC
                 b32 AltKeyWasDown = (Message.lParam & BitSet(29));
                 if(WasDown != IsDown)
                 {
-                    if(VKCode == 'W')
+                    if(VKCode == Global_MoveUp)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->MoveUp, IsDown);
                     }
-                    else if(VKCode == 'A')
+                    else if(VKCode == Global_MoveLeft)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->MoveLeft, IsDown);
                     }
-                    else if(VKCode == 'S')
+                    else if(VKCode == Global_MoveDown)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->MoveDown, IsDown);
                     }
-                    else if(VKCode == 'D')
+                    else if(VKCode == Global_MoveRight)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->MoveRight, IsDown);
                     }
-                    else if(VKCode == 'Q')
+                    else if(VKCode == Global_LeftShoulder)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->LeftShoulder, IsDown);
                     }
-                    else if(VKCode == 'E')
+                    else if(VKCode == Global_RightShoulder)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->RightShoulder, IsDown);
                     }
-                    else if(VKCode == 'R')
+                    else if(VKCode == Global_LeftTrigger)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->LeftTrigger, IsDown);
                     }
-                    else if(VKCode == 'F')
+                    else if(VKCode == Global_RightTrigger)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->RightTrigger, IsDown);
                     }
-                    else if(VKCode == 'M') // TODO: Hook this into the camera system
+                    else if(VKCode == Global_ActionUp)
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->ActionUp, IsDown);
                     }
-                    else if(VKCode == VK_LEFT)
+                    else if(VKCode == VK_LEFT) // TODO: Change mapping to platform independent?
                     {
                         Win32ProcessKeyboardMessage(&KeyboardController->ActionLeft, IsDown);
                     }
@@ -425,7 +425,7 @@ Win32MainWindowCallback(HWND   Window,
             // -1 (rotated backward = toward user) or
             // 1 (rotated forward = away from user)
             s32 Delta = GET_WHEEL_DELTA_WPARAM(WParam);
-            MouseWheelZ += Delta / WHEEL_DELTA;
+            GlobalMouseWheelZ = Delta / WHEEL_DELTA; // COULDDO: += for stepped view?
         } break;
 
         default:
@@ -723,7 +723,7 @@ wWinMain(HINSTANCE Instance,
                             {
                                 (f32)RenderCommands.Dim.Width*MouseUV.x,
                                 (f32)RenderCommands.Dim.Height*MouseUV.y,
-                                (f32)MouseWheelZ,
+                                (f32)Global_Simulation_InvertedZoom*GlobalMouseWheelZ,
                             };
 
                             NewInput->ShiftDown = (GetKeyState(VK_SHIFT) & BitSet(15));
@@ -1171,7 +1171,7 @@ wWinMain(HINSTANCE Instance,
                     END_BLOCK();
 
                     //
-                    // Timestep fix
+                    // Timestep fix (TODO: Not Quite!)
                     //
 
                     LARGE_INTEGER EndCounter = Win32GetWallClock();
