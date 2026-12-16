@@ -773,9 +773,6 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
     v3 MouseP = {};
     if(Input)
     {
-        MouseP = Input->Mouse;
-        v3 dMouseP = MouseP - WorldMode->LastMouseP;
-
         // COULDDO: Once camera is more formalised, Multiple
         // controllers need to pass in controller index and link to
         // the brain! So pass controller buttons to sim() with
@@ -791,12 +788,17 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         // = feels uniform
         // COULDDO: When hit map, zoom out camera? Or start zoomed out?
         // TODO: Fix scroll wheel default!
+        MouseP = Input->Mouse;
+        v3 dMouseP = MouseP - WorldMode->LastMouseP;
+
         game_controller_input *Controller = GetController(Input, 0);
         if(TapDown(Controller->ActionUp))
         {
             WorldMode->UseDebugCamera = !WorldMode->UseDebugCamera;
         }
-        else if(WorldMode->UseDebugCamera)
+
+        WorldMode->ScrollZ = WorldMode->LastMouseP.z; // NOTE: Polled from Win32, -1 or 1
+        if(WorldMode->UseDebugCamera)
         {
             if(HoldDown(Input->MouseButtons[PlatformMouseButton_Left]))
             {
@@ -804,14 +806,18 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
                 WorldMode->DebugCameraControls.Orbit -= RotSpeed*dMouseP.x;
                 WorldMode->DebugCameraControls.Pitch += RotSpeed*dMouseP.y;
                 // COULDDO: Tune this value if people feel too dizzy/sick rotating in 3D
-                // For Repligrams = Pi32*0.6f
-                // For MapInspection = Pi32*0.4f
+                // For Repligrams = Pi32*0.6f (partially sees bottom of items)
+                // For MapInspection = Pi32*0.4f (hides bottom of map)
                 WorldMode->DebugCameraControls.Pitch = Clamp(0, WorldMode->DebugCameraControls.Pitch, Pi32*0.6f);
             }
-            else if(WorldMode->LastMouseP.z != dMouseP.z)
+
+            // NOTE: Do not combine if statement with above, you can
+            // "hold" the zoom (before it reaches to min/max).
+            if(WorldMode->LastMouseP.z != dMouseP.z)
             {
-                f32 ZoomSpeed = Lerp(WorldMode->LastMouseP.z, dMouseP.z*0.005f, WorldMode->DebugCameraControls.Dolly);
-                WorldMode->DebugCameraControls.Dolly = Clamp(0, WorldMode->DebugCameraControls.Dolly + ZoomSpeed, 20);
+                WorldMode->TargetDolly = Clamp(0, WorldMode->TargetDolly + WorldMode->ScrollZ, 20);
+                f32 t = 0.15f; // COULDDO: Explore framerate independent smoothing? "1.0f - Exp(-10.0f * Input->dtForFrame)"
+                WorldMode->DebugCameraControls.Dolly = Lerp(WorldMode->DebugCameraControls.Dolly, t, WorldMode->TargetDolly);
             }
             // TODO(chowie): Reset camera to original position
 //            else if(TapDown(Input->MouseButtons[PlatformMouseButton_Right]))
