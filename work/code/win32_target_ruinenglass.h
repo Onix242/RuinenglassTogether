@@ -7,18 +7,60 @@
    $Notice: $
    ======================================================================== */
 
+#define WIN32_STATE_FILE_NAME_COUNT MAX_PATH 
+
+// NOTE(chowie): Sound functions are always loaded unlike game_functions!
+struct win32_dll_functions
+{
+    string *Names;
+    void **Signatures;
+};
+
+struct dll_path
+{
+    char FileName[WIN32_STATE_FILE_NAME_COUNT];
+};
+struct win32_dll_path
+{
+    FIELD_ARRAY(dll_path,
+    {
+        dll_path Game;
+        dll_path Temp;
+        dll_path Lock;
+    });
+};
+global string Win32DLLNames[] =
+{
+    CONST_STRING("platform_ruinenglass.dll"),
+    CONST_STRING("platform_ruinenglass_temp.dll"),
+    CONST_STRING("lock.tmp"),
+};
+
 struct win32_game_code
 {
-    HMODULE GameCodeDLL;
-    // NOTE: To track when we load it to free it later
-    FILETIME DLLLastWriteTime;
-    // IMPORTANT: Either of callbacks can be 0
-    // Must check before calling
+    HMODULE DLL;
+    FILETIME DLLLastWriteTime; // NOTE: To track when we load it to free it later
+    win32_dll_path Path;
+    win32_dll_functions Function;
+
+    b32 IsValid;
+};
+
+// NOTE(chowie): All callbacks can be null! Must check before
+// calling, or check the IsValid in Win32LoadedGameCode
+struct win32_game_function_table
+{
     game_update_and_render *UpdateAndRender;
     game_get_sound_samples *GetSoundSamples;
     debug_game_frame_end *DEBUGFrameEnd;
-
-    b32 IsValid;
+};
+// COULDDO(chowie): Introspection to automatically expand here? Removing
+// the need to double-up calling function names!
+global string Win32GameFunctionTableNames[] =
+{
+    CONST_STRING("GameUpdateAndRender"),
+    CONST_STRING("GameGetSoundSamples"),
+    CONST_STRING("DEBUGGameFrameEnd"),
 };
 
 enum win32_memory_block_flag
@@ -54,7 +96,6 @@ struct win32_saved_memory_block
     u64 Base;
     u64 Size;
 };
-#define WIN32_STATE_FILE_NAME_COUNT MAX_PATH 
 struct win32_state
 {
     // NOTE: To touch the memory ring, you must take the memory mutex.
@@ -102,14 +143,13 @@ struct win32_thread_startup
 struct win32_sound_output
 {
     // NOTE: Sound test
-    int SamplesPerSecond;
+    s32 SamplesPerSecond;
     u32 RunningSampleIndex;
-    int BytesPerSample;
+    s32 BytesPerSample;
     DWORD SecondaryBufferSize;
     u32 LatencySampleCount;
-//    DWORD SafetyBytes;
-    // TODO: BytesPerSecond field would make for easier computation
-    // TODO: Should RunningSampleIndex be in bytes?
+    // COULDDO: BytesPerSecond field would make for easier computation
+    // COULDDO: Should RunningSampleIndex be in bytes?
 };
 
 #define CO_INITIALIZE_EX(name) HRESULT WINAPI name(LPVOID pvReserved, DWORD dwCoInit)
@@ -117,14 +157,6 @@ typedef CO_INITIALIZE_EX(co_initalize_ex);
 
 #define CO_CREATE_INSTANCE(name) HRESULT WINAPI name(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID *ppv)
 typedef CO_CREATE_INSTANCE(co_create_instance);
-
-// TODO(chowie): Generalise this?
-// NOTE(chowie): Sound functions are always loaded unlike game_functions!
-struct win32_loaded_sound_code
-{
-    char **FunctionNames;
-    void **Functions;
-};
 
 struct win32_sound_function_table
 {
@@ -135,26 +167,10 @@ struct win32_sound_function_table
 };
 // TODO(chowie): Introspection to automatically expand here? Removing
 // the need to double-up calling function names!
-global char *Win32SoundFunctionTableNames[] =
+global string Win32SoundFunctionTableNames[] =
 {
-    "CoInitializeEx",
-    "CoCreateInstance",
-};
-
-//
-// TODO: Remove!
-//
-
-struct win32_debug_time_marker
-{
-    DWORD OutputPlayCursor;
-    DWORD OutputWriteCursor;
-    DWORD OutputLocation;
-    DWORD OutputByteCount;
-    DWORD ExpectedFlipPlayCursor;
-    
-    DWORD FlipPlayCursor;
-    DWORD FlipWriteCursor;
+    CONST_STRING("CoInitializeEx"),
+    CONST_STRING("CoCreateInstance"),
 };
 
 //
@@ -219,7 +235,7 @@ Win32LoadXInput(void)
 // RESOURCE: https://kodi.wiki/view/Windows_audio_APIs
 // STUDY(chowie): WASAPI is COM! Stepping over the func looks though a jump table
 internal void
-Win32LoadWASAPI(win32_loaded_sound_code *Loaded)
+Win32LoadWASAPI(win32_dll_functions *Function)
 {
     HMODULE WASAPILibrary = LoadLibraryA("ole32.dll");
     if(WASAPILibrary)
@@ -227,7 +243,7 @@ Win32LoadWASAPI(win32_loaded_sound_code *Loaded)
         foreach(u32, FunctionIndex, Win32SoundFunctionTableNames)
         {
             // TODO(chowie): Check for failure?
-            Loaded->Functions[FunctionIndex] = GetProcAddress(WASAPILibrary, Loaded->FunctionNames[FunctionIndex]);
+            Function->Signatures[FunctionIndex] = GetProcAddress(WASAPILibrary, (char *)Function->Names[FunctionIndex].Data);
         }
 
         // TODO(chowie): Logging/Diagnostic

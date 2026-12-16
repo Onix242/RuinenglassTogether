@@ -37,6 +37,13 @@ debug_table *GlobalDebugTable = &GlobalDebugTable_;
 #define VC_EXTRA_LEAN
 #define COBJMACROS
 #define NOMINMAX
+#define NOATOM
+#define NOHELP
+#define NOPROFILER
+#define NODEFERWINDOWPOS
+#define NOSERVICE
+#define NOMCX
+#define NONLS
 
 #include <windows.h>
 #include <xinput.h>
@@ -486,27 +493,24 @@ wWinMain(HINSTANCE Instance,
 
     Win32GetEXEFileName(State);
 
-    char SourceGameCodeDLLPath[WIN32_STATE_FILE_NAME_COUNT];
-    Win32BuildEXEPathFileName(State, CONST_STRING("platform_ruinenglass.dll"),
-                              sizeof(SourceGameCodeDLLPath), SourceGameCodeDLLPath);
+    win32_game_code GameCode = {};
+    win32_game_function_table GameTable = {};
+    foreach(u32, DLLIndex, GameCode.Path.E)
+    {
+        Win32BuildEXEPathFileName(State, Win32DLLNames[DLLIndex],
+                                  sizeof(GameCode.Path.E[DLLIndex]), GameCode.Path.E[DLLIndex].FileName);
+    }
+    GameCode.Function.Signatures = (void **)&GameTable;
+    GameCode.Function.Names = Win32GameFunctionTableNames;
 
-    char TempGameCodeDLLPath[WIN32_STATE_FILE_NAME_COUNT];
-    Win32BuildEXEPathFileName(State, CONST_STRING("platform_ruinenglass_temp.dll"),
-                              sizeof(TempGameCodeDLLPath), TempGameCodeDLLPath);
-
-    char GameCodeLockDLLPath[WIN32_STATE_FILE_NAME_COUNT];
-    Win32BuildEXEPathFileName(State, CONST_STRING("lock.tmp"),
-                              sizeof(GameCodeLockDLLPath), GameCodeLockDLLPath);
-
-    Win32LoadXInput();
-
-    win32_loaded_sound_code SoundCode = {};
+    win32_dll_functions SoundFunc = {};
     win32_sound_function_table SoundTable = {};
 
-    SoundCode.Functions = (void **)&SoundTable;
-    SoundCode.FunctionNames = Win32SoundFunctionTableNames;
+    SoundFunc.Signatures = (void **)&SoundTable;
+    SoundFunc.Names = Win32SoundFunctionTableNames;
 
-    Win32LoadWASAPI(&SoundCode);
+    Win32LoadWASAPI(&SoundFunc);
+    Win32LoadXInput();
 
 #if BUILD_INTERNAL
     DEBUGGlobalShowCursor = true;
@@ -644,13 +648,8 @@ wWinMain(HINSTANCE Instance,
                 game_input *NewInput = &Input[0];
                 game_input *OldInput = &Input[1];
 
-                int DebugTimeMarkerIndex = 0;
-                win32_debug_time_marker DebugTimeMarkers[30] = {0};
-
-                win32_game_code Game = Win32LoadGameCode(WrapZ(SourceGameCodeDLLPath),
-                                                         WrapZ(TempGameCodeDLLPath),
-                                                         WrapZ(GameCodeLockDLLPath));
-                DEBUGSetEventRecording(Game.IsValid);
+                Win32LoadGameCode(&GameCode);
+                DEBUGSetEventRecording(GameCode.IsValid);
 
                 ShowWindow(Window, SW_SHOW);
                 u32 ExpectedFramesPerUpdate = 1;
@@ -947,9 +946,9 @@ wWinMain(HINSTANCE Instance,
                             NewInput->Mouse = Temp.Mouse;
                         }
 
-                        if(Game.UpdateAndRender)
+                        if(GameTable.UpdateAndRender)
                         {
-                            Game.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
+                            GameTable.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
                             if(NewInput->QuitRequested)
                             {
                                 GlobalRunning = false;
@@ -991,10 +990,10 @@ wWinMain(HINSTANCE Instance,
                         // IMPORTANT(chowie): Without this check the
                         // lock file would fail, you would sleep on
                         // executable reload, or use a stub!
-                        if(Game.GetSoundSamples)
+                        if(GameTable.GetSoundSamples)
                         {
                             // TODO(chowie): This seems superflous for getsound samples which takes both! But needed for fill sound buffer
-                            Game.GetSoundSamples(&GameMemory, &SoundBuffer);
+                            GameTable.GetSoundSamples(&GameMemory, &SoundBuffer);
                         }
 
                         Win32FillSoundBuffer(&SoundOutput, SamplesToWrite, &SoundBuffer);
@@ -1015,9 +1014,9 @@ wWinMain(HINSTANCE Instance,
 #if BUILD_INTERNAL
                     BEGIN_BLOCK("Debug Collation");
 
-                    FILETIME NewDLLWriteTime = Win32GetLastWriteTime(SourceGameCodeDLLPath);
+                    FILETIME NewDLLWriteTime = Win32GetLastWriteTime(GameCode.Path.Game.FileName);
                     b32 ExecutableNeedsToBeReloaded =
-                        (CompareFileTime(&NewDLLWriteTime, &Game.DLLLastWriteTime) != 0);
+                        (CompareFileTime(&NewDLLWriteTime, &GameCode.DLLLastWriteTime) != 0);
 
                     GameMemory.ExecutableReloaded = false;
                     if(ExecutableNeedsToBeReloaded)
@@ -1028,22 +1027,20 @@ wWinMain(HINSTANCE Instance,
                         DEBUGSetEventRecording(false);
                     }
 
-                    if(Game.DEBUGFrameEnd)
+                    if(GameTable.DEBUGFrameEnd)
                     {
                         // NOTE: Give debug system to do the final collation round
-                        Game.DEBUGFrameEnd(&GameMemory, NewInput, &RenderCommands);
+                        GameTable.DEBUGFrameEnd(&GameMemory, NewInput, &RenderCommands);
                     }
 
                     if(ExecutableNeedsToBeReloaded)
                     {
-                        Win32UnloadGameCode(&Game);
+                        Win32UnloadGameCode(&GameCode);
                         for(u32 LoadTryIndex = 0;
-                            !Game.IsValid && (LoadTryIndex < 100);
+                            !GameCode.IsValid && (LoadTryIndex < 100);
                             ++LoadTryIndex)
                         {
-                            Game = Win32LoadGameCode(WrapZ(SourceGameCodeDLLPath),
-                                                     WrapZ(TempGameCodeDLLPath),
-                                                     WrapZ(GameCodeLockDLLPath));
+                            Win32LoadGameCode(&GameCode);
                             Sleep(100);
                         }
 
@@ -1051,7 +1048,7 @@ wWinMain(HINSTANCE Instance,
                         // Because DLL is not being reloaded again, is locked
                         // while it is being used.
                         GameMemory.ExecutableReloaded = true;
-                        DEBUGSetEventRecording(Game.IsValid);
+                        DEBUGSetEventRecording(GameCode.IsValid);
                     }
 
                     END_BLOCK();

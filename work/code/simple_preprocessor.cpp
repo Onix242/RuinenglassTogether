@@ -25,6 +25,8 @@ ReadEntireFileIntoMemoryAndNullTerminate(char *FileName)
     FILE *File = fopen(FileName, "r");
     if(File)
     {
+        DEFER(fclose(File));
+
         fseek(File, 0, SEEK_END);
         size_t FileSize = ftell(File);
         fseek(File, 0, SEEK_SET);
@@ -32,8 +34,6 @@ ReadEntireFileIntoMemoryAndNullTerminate(char *FileName)
         Result = (char *)malloc(FileSize + 1);
         fread(Result, FileSize, 1, File);
         Result[FileSize] = 0;
-        
-        fclose(File);
     }
 
     return(Result);

@@ -50,6 +50,7 @@ struct world_mode
 
     v3 LastMouseP;
     b32 UseDebugCamera;
+    s32 ScrollZ; // NOTE: Separate scroll option, -1 or 1
 
     v3 DebugCameraControls;
     v3 CameraControls;

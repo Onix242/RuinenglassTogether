@@ -85,6 +85,8 @@ ReadEntireFile(char *FileName)
     FILE *In = fopen(FileName, "rb");
     if(In)
     {
+        DEFER(fclose(In));
+
         // NOTE: Hacky way to get the entire file!
         fseek(In, 0, SEEK_END);
         Result.ContentsSize = ftell(In);
@@ -92,7 +94,6 @@ ReadEntireFile(char *FileName)
 
         Result.Contents = malloc(Result.ContentsSize);
         fread(Result.Contents, Result.ContentsSize, 1, In);
-        fclose(In);
     }
     else
     {
@@ -834,6 +835,8 @@ WriteHHA(game_assets *Assets, char *FileName)
     FILE *Out = fopen(FileName, "wb");
     if(Out)
     {
+        DEFER(fclose(Out));
+
         hha_header Header = {};
         Header.MagicValue = HHA_MAGIC_VALUE;
         Header.Version = HHA_VERSION;
@@ -925,8 +928,6 @@ WriteHHA(game_assets *Assets, char *FileName)
         // NOTE: Probably never get outside of the 4GB range (64-bit), would use lseek
         fseek(Out, (u32)Header.Assets, SEEK_SET);
         fwrite(Assets->Assets, AssetArraySize, 1, Out);
-
-        fclose(Out);
     }
     else
     {

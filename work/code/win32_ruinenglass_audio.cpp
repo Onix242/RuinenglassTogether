@@ -6,6 +6,9 @@
    $Notice: $
    ======================================================================== */
 
+// RESOURCE(martins): https://gist.github.com/mmozeiko/5a5b168e61aff4c1eaec0381da62808f#file-win32_wasapi-h
+// TODO: Implement proper audio code (better threading)
+
 // TODO(chowie): This is really not a good way to use WASAPI, make a
 // thread-queue first before multithreading this! Make a guard thread
 // that flushes on framedrop?
@@ -44,9 +47,8 @@ Win32InitWASAPI(win32_sound_function_table Table, s32 SamplesPerSecond, s32 Buff
 
     // STUDY(chowie): I reckon this duplicates the two sound buffers [LEFT RIGHT], compared to DSound.
     WAVEFORMATEXTENSIBLE WaveFormat = {};
-
     WaveFormat.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-    WaveFormat.Format.nChannels = 2; // TODO(chowie): Explore multi-channel audio?
+    WaveFormat.Format.nChannels = 2; // COULDDO: Explore multi-channel audio?
     WaveFormat.Format.nSamplesPerSec = (DWORD)SamplesPerSecond;
     WaveFormat.Format.wBitsPerSample = 16; // NOTE(chowie): Really means how many bits per half a sample
     WaveFormat.Format.nBlockAlign = (WORD)((WaveFormat.Format.nChannels * WaveFormat.Format.wBitsPerSample) / 8); // NOTE(chowie): Interleaved bytes [LEFT RIGHT], "s16 for each channel (2) / 8 (in bytes)", just equals 4!
@@ -90,7 +92,7 @@ Win32FillSoundBuffer(win32_sound_output *SoundOutput, u32 SamplesToWrite,
         {
             *DestSample++ = *SourceSample++;
             *DestSample++ = *SourceSample++;
-            ++SoundOutput->RunningSampleIndex; // TODO(chowie): Record with this!
+            ++SoundOutput->RunningSampleIndex; // COULDDO(chowie): Record debug audio timing with this?
         }
 
         GlobalSoundRenderClient->ReleaseBuffer((UINT32)SamplesToWrite, 0);
