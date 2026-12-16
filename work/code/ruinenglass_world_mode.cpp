@@ -6,21 +6,24 @@
    $Notice: $
    ======================================================================== */
 
-// TODO: Move out to the world creation utilities, once they exist,
+// TODO: Figure out why the height dim is of a different ratio?
+// E.g. V2(0.5f*TileSideInMeters, TileSideInMeters)
+// COULDDO: Move out to the world creation utilities, once they exist,
 // make it nice & localised so tile size doesn't have to be fixed.
-// TODO: Why is this 1.4f? Should probably be a whole number!
-#define TileSideInMeters 1.4f
+#define TileSideInMeters 1.0f
+#define ROOM_RADIUSX 10
+#define ROOM_RADIUSY 4
 
-// TODO: Shadows will have to be special-cased as they require their
-// own path as well. Probably with tagging - the renderer will need to
-// know shadows and not treat them as normal objects if two shadows
-// overlap (and double darken).
+// COULDDO: Shadows will have to be special-cased as they require
+// their own path as well. Probably with tagging - the renderer will
+// need to know shadows and not treat them as normal objects if two
+// shadows overlap (and double darken).
 #define ShadowAlpha 0.5f
 
 internal rect3
-MakeSimpleGroundedCollision(v3 Dim, f32 OffsetZ = 0.0f)
+MakeSimpleGroundedCollision(v3 Dim, v3 Offset = V3(0, 0, 0))
 {
-    rect3 Result = AddDiameterTo(V3(0, 0, 0.5f*Dim.z + OffsetZ), Dim);
+    rect3 Result = AddDiameterTo(V3(Offset.x, 0 + Offset.y, 0.5f*Dim.z + Offset.z), Dim);
     return(Result);
 }
 
@@ -179,6 +182,7 @@ AddFamiliar(world_mode *WorldMode, world_p P, traversable_reference StandingOn)
     EndEntity(WorldMode, Entity, P);
 }
 
+// TODO: Remove!
 struct standard_room
 {
     world_p P[64][64];
@@ -187,7 +191,7 @@ struct standard_room
 internal standard_room
 AddStandardRoom(world_mode *WorldMode, v3s AbsTile,
                 random_series *Series, b32 LeftHole, b32 RightHole,
-                s32 RadiusX = 8, s32 RadiusY = 4)
+                s32 RadiusX = ROOM_RADIUSX, s32 RadiusY = ROOM_RADIUSY)
 {
     world *World = WorldMode->World;
     standard_room Result = {};
@@ -235,7 +239,7 @@ AddStandardRoom(world_mode *WorldMode, v3s AbsTile,
                 Entity->TraversableCount = 1;
                 Entity->Traversables[0].P = V3(0, 0, 0);
                 Entity->Traversables[0].Occupier = 0;
-                AddPiece(Entity, Asset_Grass, V2(0.7f, 0.5f), V3(0, 0, 0),
+                AddPiece(Entity, Asset_Grass, V2(0.5f*TileSideInMeters, TileSideInMeters), V3(0, 0, 0),
                          SRGBToLinear(0.31f, 0.49f, 0.32f, 1), PieceType_Cube); // IMPORTANT: Cubes' dim
                 EndEntity(WorldMode, Entity, P);
             }
@@ -269,7 +273,7 @@ AddStandardRoom(world_mode *WorldMode, v3s AbsTile,
         Entity->TraversableCount = 1;
         Entity->Traversables[0].P = V3(0, 0, 0);
         Entity->Traversables[0].Occupier = 0;
-        AddPiece(Entity, Asset_Grass, V2(0.7f, 0.5f), V3(0, 0, 0),
+        AddPiece(Entity, Asset_Grass, V2(0.5f*TileSideInMeters, TileSideInMeters), V3(0, 0, 0),
                  SRGBToLinear(0.31f, 0.49f, 0.32f, 1), PieceType_Cube); // IMPORTANT: Cubes' dim
         EndEntity(WorldMode, Entity, P);
 
@@ -325,13 +329,13 @@ AddStandardRoom(world_mode *WorldMode, v3s AbsTile,
         MakeSimpleGroundedCollision(V3((2*RadiusX + 1)*TileSideInMeters, (2*RadiusY + 1)*TileSideInMeters, WorldMode->TypicalFloorHeight));
 
     Room->BrainSlot = SpecialBrainSlot(Type_brain_room);
-    f32 Diff = Max(0.0f, Max(RadiusX - 8, RadiusY - 4));
+    f32 Diff = Max(0.0f, Max(RadiusX - ROOM_RADIUSX, RadiusY - ROOM_RADIUSY));
     EndEntity(WorldMode, Room, ChunkPFromTileP(WorldMode->World, AbsTile));
 
     return(Result);
 }
 
-// TODO: Adding entities could return a StorageIndex
+// COULDDO: Adding entities could return a StorageIndex?
 internal void
 AddWall(world_mode *WorldMode, world_p P, traversable_reference StandingOn)
 {
@@ -381,7 +385,7 @@ AddPlayer(world_mode *WorldMode, sim_region *SimRegion, traversable_reference St
     // flag, maybe for rooms, have volumes but don't want to collide
     entity *Body = BeginGroundedEntity(WorldMode);
     entity *Head = BeginGroundedEntity(WorldMode);
-    Head->CollisionVolume = MakeSimpleGroundedCollision(V3(1.0f, 0.5f, 0.5f), 0.7f);
+    Head->CollisionVolume = MakeSimpleGroundedCollision(V3(1.0f, 0.5f, 0.5f), V3(0, 0, 0.7f));
     AddFlags(Head, EntityFlag_Collides);
 
     entity *Glove = BeginGroundedEntity(WorldMode);
@@ -480,8 +484,8 @@ InitWorld(game_state *GameState, tran_state *TranState)
     {
         LastScreenZ = AbsTileZ;
 
-        s32 RoomRadiusX = 8 + RandomBounds(Series, 4);
-        s32 RoomRadiusY = 4 + RandomBounds(Series, 4);
+        s32 RoomRadiusX = ROOM_RADIUSX + RandomBounds(Series, 4);
+        s32 RoomRadiusY = ROOM_RADIUSY + RandomBounds(Series, 4);
         if(DoorDirection == 1)
         {
             RoomCenterTileX += RoomRadiusX;
