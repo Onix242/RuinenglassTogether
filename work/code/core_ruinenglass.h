@@ -17,6 +17,7 @@
 #include "ruinenglass_sort.h"
 #include "ruinenglass_hash.h"
 #include "ruinenglass_random.h"
+#include "ruinenglass_fairmath_stats.h"
 
 #include "palette.h"
 

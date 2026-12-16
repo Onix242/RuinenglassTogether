@@ -520,6 +520,20 @@ HasArea(v2 A)
     return(Result);
 }
 
+internal v2
+Clamp01MapToRange(f32 A, v2 Value, f32 B)
+{
+    v2 Result = {Clamp01MapToRange(A, Value.x, B), Clamp01MapToRange(A, Value.y, B)};
+    return(Result);
+}
+
+internal v2
+Clamp01MapToRange(v2 A, v2 Value, v2 B)
+{
+    v2 Result = {Clamp01MapToRange(A.x, Value.x, B.x), Clamp01MapToRange(A.y, Value.y, B.y)};
+    return(Result);
+}
+
 //
 // v3 ops
 //
