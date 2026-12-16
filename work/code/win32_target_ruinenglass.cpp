@@ -33,17 +33,19 @@ global debug_table GlobalDebugTable_;
 debug_table *GlobalDebugTable = &GlobalDebugTable_;
 #endif
 
-// TODO: Remove DirectSound (dsound) lib to enable #LEAN_AND_MEAN
-// #define WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
 #define VC_EXTRA_LEAN
 #define COBJMACROS
 #define NOMINMAX
 
 #include <windows.h>
 #include <xinput.h>
-#include <dsound.h>
 
-global LPDIRECTSOUNDBUFFER GlobalSecondaryBuffer;
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+global IAudioClient *GlobalSoundClient;
+global IAudioRenderClient *GlobalSoundRenderClient;
+
 global s64 GlobalPerfCountFrequency;
 global b32 GlobalVulkanRenderer;
 global b32 GlobalRunning;
@@ -498,6 +500,14 @@ wWinMain(HINSTANCE Instance,
 
     Win32LoadXInput();
 
+    win32_loaded_sound_code SoundCode = {};
+    win32_sound_function_table SoundTable = {};
+
+    SoundCode.Functions = (void **)&SoundTable;
+    SoundCode.FunctionNames = Win32SoundFunctionTableNames;
+
+    Win32LoadWASAPI(&SoundCode);
+
 #if BUILD_INTERNAL
     DEBUGGlobalShowCursor = true;
 #endif
@@ -548,17 +558,6 @@ wWinMain(HINSTANCE Instance,
             platform_work_queue LowPriorityQueue = {};
             Win32MakeQueue(&LowPriorityQueue, Len(LowPriStartups), LowPriStartups);
 
-            win32_sound_output SoundOutput = {};
-            SoundOutput.SamplesPerSecond = 48000; // TODO: Make this sixty seconds?
-            SoundOutput.BytesPerSample = sizeof(s16)*2;
-            SoundOutput.SecondaryBufferSize = SoundOutput.SamplesPerSecond*SoundOutput.BytesPerSample;
-            // TODO: Compute the variance and see what the lowest
-            // reasonable value is.
-            SoundOutput.SafetyBytes = (s32)(((f32)SoundOutput.SamplesPerSecond*(f32)SoundOutput.BytesPerSample / GameUpdateHz)/3.0f);
-            Win32InitDSound(Window, SoundOutput.SamplesPerSecond, SoundOutput.SecondaryBufferSize);
-            Win32ClearBuffer(&SoundOutput);
-            GlobalSecondaryBuffer->Play(0, 0, DSBPLAY_LOOPING);
-
             // TODO: Decide on what push buffer size is!
             u32 PushBufferSize = Megabytes(64);
             platform_memory_block *PushBufferBlock = Win32AllocateMemory(PushBufferSize, PlatformMemory_NotRestored);
@@ -571,10 +570,16 @@ wWinMain(HINSTANCE Instance,
             platform_memory_block *BitmapArrayBlock = Win32AllocateMemory(MaxVertexCount*sizeof(loaded_bitmap *), PlatformMemory_NotRestored);
             loaded_bitmap **BitmapArray = (loaded_bitmap **)BitmapArrayBlock->Base;
 
-            // TODO: Pool with bitmap VirtualAlloc
-            // TODO: Remove MaxPossibleOverrun?
-            u32 MaxPossibleOverrun = 2*8*sizeof(u16);
-            s16 *Samples = (s16 *)VirtualAlloc(0, SoundOutput.SecondaryBufferSize + MaxPossibleOverrun,
+            s32 FramesOfAudioLatency = 1;
+            win32_sound_output SoundOutput = {};
+            SoundOutput.SamplesPerSecond = 48000; // TODO(chowie): Set to 60 seconds?
+            SoundOutput.BytesPerSample = sizeof(s16)*2;
+            SoundOutput.SecondaryBufferSize = SoundOutput.SamplesPerSecond*SoundOutput.BytesPerSample;
+            SoundOutput.LatencySampleCount = FramesOfAudioLatency*(u32)(SoundOutput.SamplesPerSecond / GameUpdateHz); // NOTE(chowie): Number of samples that can be played without updating with new info
+            Win32InitWASAPI(SoundTable, SoundOutput.SamplesPerSecond, SoundOutput.SecondaryBufferSize);
+
+            // TODO: Make a separate own memory arena
+            s16 *Samples = (s16 *)VirtualAlloc(0, SoundOutput.SecondaryBufferSize, // TODO(chowie): Roll "Samples + Audio" & Offset initial samples
                                                MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
 
             //
@@ -618,6 +623,7 @@ wWinMain(HINSTANCE Instance,
             }
 
             memory_arena FrameArena = {};
+
             if(Samples)
             {
                 LARGE_INTEGER LastCounter = Win32GetWallClock();
@@ -640,10 +646,6 @@ wWinMain(HINSTANCE Instance,
 
                 int DebugTimeMarkerIndex = 0;
                 win32_debug_time_marker DebugTimeMarkers[30] = {0};
-
-                DWORD AudioLatencyBytes = 0;
-                f32 AudioLatencySeconds = 0;
-                b32 SoundIsValid = false;
 
                 win32_game_code Game = Win32LoadGameCode(WrapZ(SourceGameCodeDLLPath),
                                                          WrapZ(TempGameCodeDLLPath),
@@ -961,131 +963,49 @@ wWinMain(HINSTANCE Instance,
                     //
 
                     BEGIN_BLOCK("Audio Update");
-
                     if(!GlobalPause)
                     {
-                        LARGE_INTEGER AudioWallClock = Win32GetWallClock();
-                        f32 FromBeginToAudioSeconds = Win32GetSecondsElapsed(FlipWallClock, AudioWallClock);
-
-                        DWORD PlayCursor;
-                        DWORD WriteCursor;
-                        if(GlobalSecondaryBuffer->GetCurrentPosition(&PlayCursor, &WriteCursor) == DS_OK)
+                        // RESOURCE: https://hero.handmade.network/forums/code-discussion/t/102-day_19_-_audio_latency
+                        // NOTE(chowie): Computes how much sound to write and where.
+                        u32 SamplesToWrite = 0;
+                        UINT32 SoundPaddingSize;
+                        if(SUCCEEDED(GlobalSoundClient->GetCurrentPadding(&SoundPaddingSize)))
                         {
-                            // NOTE:
-                            //
-                            // RESOURCE: https://gist.github.com/namandixit/fb4df2862a5b4be817b68d7d841a2fe3 
-                            // Sound output computation.
-                            //
-                            // We define a safety value that is the number of
-                            // samples we think our game update loop may vary
-                            // by (let's say up to 2ms).
-                            //
-                            // When we wake up to write audio, we will look
-                            // and see what the PlayCursor position is, and we
-                            // will forecast ahead where we think the
-                            // PlayCursor will be on the next frame boundary.
-                            //
-                            // We will then look to see if the WriteCursor is
-                            // before that by at least our safety value. If it
-                            // is, the target fill position is that frame
-                            // boundary plus one frame. This gives us perfect
-                            // audio sync in case of a card that has a low
-                            // enough latency.
-                            //
-                            // If the WriteCursor is _after_ that safety
-                            // margin, then we assume we can never sync the
-                            // audio perfectly, so we will write one frame's
-                            // worth of audio plus the safety margin's worth
-                            // of guard samples.
-
-                            if(!SoundIsValid)
+                            // NOTE(chowie): We want x samples (1 frames
+                            // worth + latency). GetCurrentPadding returns
+                            // number of samples ready and has not been
+                            // read into the buffer. Thus, SamplesToWrite
+                            // should be x - padding.
+                            SamplesToWrite = (int)(SoundOutput.SecondaryBufferSize - SoundPaddingSize);
+                            if(SamplesToWrite > SoundOutput.LatencySampleCount)
                             {
-                                SoundOutput.RunningSampleIndex = WriteCursor / SoundOutput.BytesPerSample;
-                                SoundIsValid = true;
+                               SamplesToWrite = SoundOutput.LatencySampleCount;
                             }
-                        
-                            DWORD ByteToLock = ((SoundOutput.RunningSampleIndex *SoundOutput.BytesPerSample) %
-                                                SoundOutput.SecondaryBufferSize);
-
-                            DWORD ExpectedSoundBytesPerFrame =
-                                (int)((f32)(SoundOutput.SamplesPerSecond*SoundOutput.BytesPerSample) /
-                                      GameUpdateHz);
-                            f32 ExpectedSecondsUntilFlip = (TargetSecondsPerFrame - FromBeginToAudioSeconds);
-                            DWORD ExpectedBytesUntilFlip = (DWORD)((ExpectedSecondsUntilFlip/TargetSecondsPerFrame)*(f32)ExpectedSoundBytesPerFrame);
-
-                            DWORD ExpectedFrameBoundaryByte = PlayCursor + ExpectedBytesUntilFlip;
-
-                            DWORD SafeWriteCursor = WriteCursor;
-                            if(SafeWriteCursor < PlayCursor)
-                            {
-                                SafeWriteCursor += SoundOutput.SecondaryBufferSize;
-                            }
-                            Assert(SafeWriteCursor >= PlayCursor);
-                            SafeWriteCursor += SoundOutput.SafetyBytes;
-                        
-                            b32 AudioCardIsLowLatency = (SafeWriteCursor < ExpectedFrameBoundaryByte);
-
-                            DWORD TargetCursor = 0;
-                            if(AudioCardIsLowLatency)
-                            {
-                                TargetCursor = (ExpectedFrameBoundaryByte + ExpectedSoundBytesPerFrame);
-                            }
-                            else
-                            {
-                                TargetCursor = (WriteCursor + ExpectedSoundBytesPerFrame +
-                                                SoundOutput.SafetyBytes);
-                            }
-                            TargetCursor = (TargetCursor % SoundOutput.SecondaryBufferSize);
-
-                            DWORD BytesToWrite = 0;
-                            if(ByteToLock > TargetCursor)
-                            {
-                                // NOTE: Two writes for wrapping
-                                BytesToWrite = (SoundOutput.SecondaryBufferSize - ByteToLock);
-                                BytesToWrite += TargetCursor;
-                            }
-                            else
-                            {
-                                BytesToWrite = TargetCursor - ByteToLock;
-                            }
-
-                            game_sound_output_buffer SoundBuffer = {};
-                            SoundBuffer.SamplesPerSecond = SoundOutput.SamplesPerSecond;
-                            // NOTE: Divides by stereo paired 16
-                            SoundBuffer.SampleCount = Align8(BytesToWrite / SoundOutput.BytesPerSample);
-                            // NOTE: Change to what it would have been if it had come out correctly in the first place
-                            BytesToWrite = SoundBuffer.SampleCount*SoundOutput.BytesPerSample;
-                            SoundBuffer.Samples = Samples;
-                            if(Game.GetSoundSamples)
-                            {
-                                Game.GetSoundSamples(&GameMemory, &SoundBuffer);
-                            }
-
-#if BUILD_INTERNAL
-                            win32_debug_time_marker *Marker = &DebugTimeMarkers[DebugTimeMarkerIndex];
-                            Marker->OutputPlayCursor = PlayCursor;
-                            Marker->OutputWriteCursor = WriteCursor;
-                            Marker->OutputLocation = ByteToLock;
-                            Marker->OutputByteCount = BytesToWrite;
-                            Marker->ExpectedFlipPlayCursor = ExpectedFrameBoundaryByte;
-
-                            DWORD UnwrappedWriteCursor = WriteCursor;
-                            if(UnwrappedWriteCursor < PlayCursor)
-                            {
-                                UnwrappedWriteCursor += SoundOutput.SecondaryBufferSize;
-                            }
-                            AudioLatencyBytes = UnwrappedWriteCursor - PlayCursor;
-                            AudioLatencySeconds =
-                                (((f32)AudioLatencyBytes / (f32)SoundOutput.BytesPerSample) /
-                                 (f32)SoundOutput.SamplesPerSecond);
-#endif
-                            Win32FillSoundBuffer(&SoundOutput, ByteToLock, BytesToWrite, &SoundBuffer);
                         }
-                        else
+
+                        game_sound_output_buffer SoundBuffer = {};
+                        SoundBuffer.SamplesPerSecond = SoundOutput.SamplesPerSecond;
+                        SoundBuffer.SampleCount = SamplesToWrite;
+                        SoundBuffer.Samples = Samples;
+
+                        // IMPORTANT(chowie): Without this check the
+                        // lock file would fail, you would sleep on
+                        // executable reload, or use a stub!
+                        if(Game.GetSoundSamples)
                         {
-                            SoundIsValid = false;
+                            // TODO(chowie): This seems superflous for getsound samples which takes both! But needed for fill sound buffer
+                            Game.GetSoundSamples(&GameMemory, &SoundBuffer);
                         }
+
+                        Win32FillSoundBuffer(&SoundOutput, SamplesToWrite, &SoundBuffer);
+                        GlobalSoundClient->Start();
+                        // NOTE(chowie): Starts buffer the first time we
+                        // fill data in it, rather than filling the buffer
+                        // at init. It would introduce latency (you cannot
+                        // overwrite previous samples). Called after audio
+                        // engine has been initially loaded.
                     }
+
                     END_BLOCK();
 
                     //

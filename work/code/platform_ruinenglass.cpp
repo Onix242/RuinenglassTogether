@@ -78,7 +78,8 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
         // NOTE: For cutscenes, fetches 512mb of bitmaps is not in cache because it is set to 256mb atm!
         TranState->Assets = AllocateGameAssets(Megabytes(256), TranState, &Memory->TextureOpQueue);
 
-        //GameState->Music = PlaySound(&GameState->AudioState, GetFirstSoundFrom(TranState->Assets, Asset_Music));
+        // TODO: Without proper timestepping, audio messes up!
+        // GameState->Music = PlaySound(&GameState->AudioState, GetFirstSoundFrom(TranState->Assets, Asset_Music));
     }
 
     temporary_memory RenderMemory = BeginTemporaryMemory(&TranState->TranArena);
@@ -94,7 +95,7 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 #if 0
     {
         v2 MusicVolume;
-        MusicVolume.y = SafeRatio0((f32)Input->MouseX, (f32)Buffer->Width);
+        MusicVolume.y = SafeRatio0((f32)Input->Mouse.x, (f32)RenderCommands->Dim.x);
         MusicVolume.x = 1.0f - MusicVolume.y;
         ChangeVolume(&GameState->AudioState, GameState->Music, 0.01f, MusicVolume);
     }
