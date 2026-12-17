@@ -37,8 +37,8 @@ enum member_definition_flag
 };
 struct member_definition
 {
-    u32 Flags;
-    meta_type Type;
+    enum32(member_definition_flag) Flags;
+    enum32(meta_type) Type;
     char *Name;
     u32 Offset;
 };

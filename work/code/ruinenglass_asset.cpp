@@ -195,7 +195,7 @@ MergeIfPossible(game_assets *Assets, asset_memory_block *First, asset_memory_blo
 }
 
 internal asset_memory_header *
-AcquireAssetMemory(game_assets *Assets, u32 Size, u32 AssetIndex, asset_header_type AssetType)
+AcquireAssetMemory(game_assets *Assets, u32 Size, u32 AssetIndex, enum32(asset_header_type) AssetType)
 {
     TIMED_FUNCTION();
 
@@ -506,7 +506,7 @@ LoadFont(game_assets *Assets, font_id ID, b32 Immediate)
 //
 
 internal u32
-GetBestMatchAssetFrom(game_assets *Assets, asset_type_id TypeID, asset_vector *MatchVector)
+GetBestMatchAssetFrom(game_assets *Assets, enum32(asset_type_id) TypeID, asset_vector *MatchVector)
 {
     TIMED_FUNCTION();
 
@@ -547,7 +547,7 @@ GetBestMatchAssetFrom(game_assets *Assets, asset_type_id TypeID, asset_vector *M
 }
 
 internal u32
-GetRandomAssetFrom(game_assets *Assets, asset_type_id TypeID, random_series *Series)
+GetRandomAssetFrom(game_assets *Assets, enum32(asset_type_id) TypeID, random_series *Series)
 {
     TIMED_FUNCTION();
 
@@ -565,7 +565,7 @@ GetRandomAssetFrom(game_assets *Assets, asset_type_id TypeID, random_series *Ser
 }
 
 internal u32
-GetFirstAssetFrom(game_assets *Assets, asset_type_id TypeID)
+GetFirstAssetFrom(game_assets *Assets, enum32(asset_type_id) TypeID)
 {
     TIMED_FUNCTION();
 
@@ -583,35 +583,35 @@ GetFirstAssetFrom(game_assets *Assets, asset_type_id TypeID)
 // NOTE: This one actually gets used!
 // NOTE: These are really for type-checking, nothing else!
 internal bitmap_id
-GetBestMatchBitmapFrom(game_assets *Assets, asset_type_id TypeID, asset_vector *MatchVector)
+GetBestMatchBitmapFrom(game_assets *Assets, enum32(asset_type_id) TypeID, asset_vector *MatchVector)
 {
     bitmap_id Result = {GetBestMatchAssetFrom(Assets, TypeID, MatchVector)};
     return(Result);
 }
 
 internal bitmap_id
-GetFirstBitmapFrom(game_assets *Assets, asset_type_id TypeID)
+GetFirstBitmapFrom(game_assets *Assets, enum32(asset_type_id) TypeID)
 {
     bitmap_id Result = {GetFirstAssetFrom(Assets, TypeID)};
     return(Result);
 }
 
 internal bitmap_id
-GetRandomBitmapFrom(game_assets *Assets, asset_type_id TypeID, random_series *Series)
+GetRandomBitmapFrom(game_assets *Assets, enum32(asset_type_id) TypeID, random_series *Series)
 {
     bitmap_id Result = {GetRandomAssetFrom(Assets, TypeID, Series)};
     return(Result);
 }
 
 internal sound_id
-GetBestMatchSoundFrom(game_assets *Assets, asset_type_id TypeID, asset_vector *MatchVector)
+GetBestMatchSoundFrom(game_assets *Assets, enum32(asset_type_id) TypeID, asset_vector *MatchVector)
 {
     sound_id Result = {GetBestMatchAssetFrom(Assets, TypeID, MatchVector)};
     return(Result);
 }
 
 internal font_id
-GetBestMatchFontFrom(game_assets *Assets, asset_type_id TypeID,
+GetBestMatchFontFrom(game_assets *Assets, enum32(asset_type_id) TypeID,
                      asset_vector *MatchVector)
 {
     font_id Result = {GetBestMatchAssetFrom(Assets, TypeID, MatchVector)};
@@ -619,14 +619,14 @@ GetBestMatchFontFrom(game_assets *Assets, asset_type_id TypeID,
 }
 
 internal sound_id
-GetFirstSoundFrom(game_assets *Assets, asset_type_id TypeID)
+GetFirstSoundFrom(game_assets *Assets, enum32(asset_type_id) TypeID)
 {
     sound_id Result = {GetFirstAssetFrom(Assets, TypeID)};
     return(Result);
 }
 
 internal sound_id
-GetRandomSoundFrom(game_assets *Assets, asset_type_id TypeID, random_series *Series)
+GetRandomSoundFrom(game_assets *Assets, enum32(asset_type_id) TypeID, random_series *Series)
 {
     sound_id Result = {GetRandomAssetFrom(Assets, TypeID, Series)};
     return(Result);

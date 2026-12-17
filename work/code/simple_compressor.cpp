@@ -61,7 +61,7 @@ enum stat_type
 // STUDY: Reflection would go here, little more robust than an array,
 // so you don't get the wrong printouts if you rearrange values. This
 // is a really smart way to printout!
-internal char *GetStatName(stat_type Type)
+internal char *GetStatName(enum32(stat_type) Type)
 {
 #define StringCase(a) case a: {return ((char *)(#a + 5));}
     switch(Type)
@@ -124,7 +124,7 @@ PrintStats(stat_group *Stats)
 }
 
 internal void
-Increment(stat_group *Stats, stat_type Type, umm Value)
+Increment(stat_group *Stats, enum32(stat_type) Type, umm Value)
 {
     ++Stats->Stats[Type].Count;
     Stats->Stats[Type].Total += Value;

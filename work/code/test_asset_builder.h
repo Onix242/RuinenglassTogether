@@ -106,7 +106,7 @@ struct asset_source_sound
 // NOTE: Data only used for processing and not saved in file
 struct asset_source
 {
-    asset_type Type;
+    enum32(asset_type) Type;
     union
     {
         asset_source_bitmap Bitmap;

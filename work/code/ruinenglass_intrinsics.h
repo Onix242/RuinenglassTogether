@@ -158,7 +158,7 @@ Round(f32 F32)
     return(Result);
 }
 
-inline v2
+internal v2
 Round(v2 Value)
 {
     v2 Result = {Round(Value.x), Round(Value.y)};

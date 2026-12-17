@@ -700,7 +700,7 @@ LoadWAV(char *FileName, u32 SectionFirstSampleIndex, u32 SectionSampleCount)
 }
 
 internal void
-BeginAssetType(game_assets *Assets, asset_type_id TypeID)
+BeginAssetType(game_assets *Assets, enum32(asset_type_id) TypeID)
 {
     Assert(Assets->DEBUGAssetType == 0);
 
@@ -807,7 +807,7 @@ AddFontAsset(game_assets *Assets, loaded_font *Font)
 }
 
 internal void
-AddTag(game_assets *Assets, asset_tag_id ID, f32 Value)
+AddTag(game_assets *Assets, enum32(asset_tag_id) ID, f32 Value)
 {
     Assert(Assets->AssetIndex != 0);
 

@@ -21,9 +21,11 @@
 // TODO: Use type!
 enum game_camera_type
 {
-    Debug,
-    Player,
-    Map,
+    CameraType_None,
+    CameraType_Debug,
+    CameraType_Player,
+    CameraType_Map,
+    CameraType_Repligram,
 };
 struct game_camera
 {
@@ -37,33 +39,33 @@ struct game_camera
 
     entity_id InSpecial;
     f32 tInSpecial;
+
+    v3 Controls;
 };
 
 struct particle_cache;
 struct world_mode
 {
     world *World;
-    game_camera Camera; // COULDDO: Should we allow split-screen? You would duplicate camera struct per player!
+
+    game_camera MapCamera; // COULDDO: Should we allow split-screen? You would duplicate camera struct per player!
 
     v3 StandardRoomDim;
     f32 TypicalFloorHeight;
 
-    // STUDY: Buffer lock (b32) just to catch bugs
     sim_region *CreationRegion;
     u32 LastUsedEntityStorageIndex; // TODO: Worry about this about wrapping - free list for IDs?
 
-    random_series EffectsEntropy; // NOTE: This is entropy that does not effect gameplay
+    random_series FXEntropy; // NOTE: This is entropy that does not effect gameplay
     particle_cache *ParticleCache;
 
     v3 LastMouseP;
 
+    b32 UseRepligramCamera;
     // TODO: Switch to using game_camera?
-    b32 UseDebugCamera;
     f32 TargetDolly; // = f32 TargetOffsetZ;
     f32 ScrollZ; // NOTE: Independent for each camera, (separate scroll option, -1 or 1)
-
     v3 DebugCameraControls;
-    v3 CameraControls;
 };
 
 struct world_sim

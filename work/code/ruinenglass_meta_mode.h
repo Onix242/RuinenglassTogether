@@ -55,7 +55,7 @@ enum cutscene_id
 };
 struct branding_mode
 {
-    cutscene_id ID;
+    enum32(cutscene_id) ID;
     f32 t;
 };
 
@@ -89,7 +89,7 @@ struct scene_layer
 
 struct layered_scene
 {
-    asset_type_id AssetType;
+    enum32(asset_type_id) AssetType;
     u32 ShotIndex;
     u32 LayerCount;
     scene_layer *Layers;

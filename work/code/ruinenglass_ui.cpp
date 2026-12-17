@@ -35,7 +35,7 @@ InteractionIsHot(debug_state *DebugState, debug_interaction B)
 // TODO: CASEY thinks the highlighting by hexcodes is ridiculous
 // NOTE: Text should go through here!
 internal rect2
-TextOp(debug_state *DebugState, debug_text_op Op, v2 P, string String, v4 Colour = ReadingTextPalette(White),
+TextOp(debug_state *DebugState, enum32(debug_text_op) Op, v2 P, string String, v4 Colour = ReadingTextPalette(White),
        f32 AtZ = 0.0f)
 {
     rect2 Result = InvertedInfinityRect2();

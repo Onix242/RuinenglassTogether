@@ -169,7 +169,7 @@ struct hha_sound
 {
     u32 SampleCount;
     u32 ChannelCount;
-    u32 Chain; // hha_sound_chain
+    enum32(hha_sound_chain) Chain;
     /* NOTE: Data is:
 
        s16 Channels[ChannelCount][SampleCount];

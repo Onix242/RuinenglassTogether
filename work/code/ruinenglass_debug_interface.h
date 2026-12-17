@@ -64,7 +64,7 @@ struct debug_event
     char *GUID;
     u16 ThreadID;
     u16 CoreIndex;
-    u8 Type;
+    enum8(debug_type) Type;
     char *Name;
     union
     {

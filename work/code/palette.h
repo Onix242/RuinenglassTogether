@@ -37,7 +37,7 @@ enum dataviz_palette
 };
 
 internal v4
-DatavizPalette(u32 Flag, f32 Alpha = 1)
+DatavizPalette(enum32(dataviz_palette) Flag, f32 Alpha = 1)
 {
     v4 Result = V4(DatavizPaletteTable[Flag], Alpha);
     return(Result);
@@ -61,7 +61,7 @@ enum readingtext_palette
 };
 
 internal v4
-ReadingTextPalette(u32 Flag, f32 Alpha = 1)
+ReadingTextPalette(enum32(readingtext_palette) Flag, f32 Alpha = 1)
 {
     v4 Result = V4(ReadingTextPaletteTable[Flag], Alpha);
     return(Result);
@@ -89,7 +89,7 @@ enum fog_palette
 };
 
 internal v4
-FogPalette(u32 Flag, f32 Alpha = 1)
+FogPalette(enum32(fog_palette) Flag, f32 Alpha = 1)
 {
     v4 Result = V4(FogPaletteTable[Flag], Alpha);
     return(Result);

@@ -9,7 +9,7 @@
 #include "ruinenglass_game_mode.h"
 
 internal void
-SetGameMode(game_state *GameState, tran_state *TranState, game_mode GameMode)
+SetGameMode(game_state *GameState, tran_state *TranState, enum32(game_mode) GameMode)
 {
     b32 NeedToWait = false;
     foreach(u32, TaskIndex, TranState->Tasks)

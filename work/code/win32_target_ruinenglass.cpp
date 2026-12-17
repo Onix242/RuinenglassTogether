@@ -12,10 +12,9 @@
   - Make the right calls so Windows does not think we're *still loading* a bit after we start
   - Saved games locations
   - Getting a handle to own executable file
-  - Raw Input (support for multiple keyboard)
+  - Raw Input (support for multiple keyboard) RESOURCE: https://github.com/MysteriousJ/Joystick-Input-Examples
   - ClipCursor() (for multimonitor support)
   - QueryCancelAutoplay
-  - WM_ACTIVATEAPP (when we are not the active application)
   - GetKeyboardLayout (for French keyboards, international WASD support)
   - ChangeDisplaySettings option if we detect slow fullscreen blit?
 
