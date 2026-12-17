@@ -760,6 +760,8 @@ PLATFORM_WORK_QUEUE_CALLBACK(DoWorldSim)
     EndSim(&WorldSim, World);
 }
 
+f32 WheelScrollZ;
+
 internal b32
 UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s WinDim,
                          game_input *Input, world_mode *WorldMode)
@@ -780,14 +782,13 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         // store input into brains?
         // COULDDO: Zoom out different step notches?
         // f32 ZoomSpeed = (CameraOffset.z + WorldMode->DebugCameraControls.Dolly)*0.15f;
-        // WorldMode->DebugCameraControls.Dolly += ZoomSpeed*dMouseP.z;
+        // WorldMode->DebugCameraControls.Dolly += ZoomSpeed*dMouseP.y;
         // STUDY: Above is Poor man's differential eq, the same amount
         // you move is less when you're further away, 3D software like
         // Maya is bad where you try to zoom into the object and clip
         // in. The amount you move is proportional by how far you are
         // = feels uniform
         // COULDDO: When hit map, zoom out camera? Or start zoomed out?
-        // TODO: Fix scroll wheel default!
         MouseP = Input->Mouse;
         v3 dMouseP = MouseP - WorldMode->LastMouseP;
 
@@ -797,7 +798,6 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
             WorldMode->UseDebugCamera = !WorldMode->UseDebugCamera;
         }
 
-        WorldMode->ScrollZ = WorldMode->LastMouseP.z; // NOTE: Polled from Win32, -1 or 1
         if(WorldMode->UseDebugCamera)
         {
             if(HoldDown(Input->MouseButtons[PlatformMouseButton_Left]))
@@ -811,25 +811,37 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
                 WorldMode->DebugCameraControls.Pitch = Clamp(0, WorldMode->DebugCameraControls.Pitch, Pi32*0.6f);
             }
 
+            // NOTE: Binary zoom in-and-out
+            v2 Zoom = V2(0, 20);
+            if(MouseP.z == -1)
+            {
+                WorldMode->ScrollZ = -1;
+            }
+            else if(MouseP.z == 1)
+            {
+                WorldMode->ScrollZ = 1;
+            }
+
             // NOTE: Do not combine if statement with above, you can
             // "hold" the zoom (before it reaches to min/max).
-            if(WorldMode->LastMouseP.z != dMouseP.z)
+            f32 Delta = WorldMode->TargetDolly + WorldMode->ScrollZ;
+            WorldMode->TargetDolly = Clamp(Zoom.Min, Delta, Zoom.Max);
+            if((WorldMode->DebugCameraControls.Dolly - WorldMode->TargetDolly) > Epsilon32)
             {
-                WorldMode->TargetDolly = Clamp(0, WorldMode->TargetDolly + WorldMode->ScrollZ, 20);
                 f32 t = 0.15f; // COULDDO: Explore framerate independent smoothing? "1.0f - Exp(-10.0f * Input->dtForFrame)"
                 WorldMode->DebugCameraControls.Dolly = Lerp(WorldMode->DebugCameraControls.Dolly, t, WorldMode->TargetDolly);
             }
-            // TODO(chowie): Reset camera to original position
-//            else if(TapDown(Input->MouseButtons[PlatformMouseButton_Right]))
-//            {
-//                WorldMode->DebugCameraControls = {0, 0, 0};
-//                WorldMode->LastMouseP = {};
-//            }
+            else
+            {
+                WorldMode->DebugCameraControls.Dolly = WorldMode->TargetDolly;
+            }
         }
 
         WorldMode->LastMouseP = MouseP;
-     }
+    }
     SET_DEBUG_MOUSE_P(MouseP.xy);
+    // TODO(chowie): Reset camera to original position
+    // WorldMode->DebugCameraControls = {0, 0, 0};
 
     world *World = WorldMode->World;
 
