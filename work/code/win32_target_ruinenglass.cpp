@@ -434,7 +434,7 @@ Win32MainWindowCallback(HWND   Window,
             // -1 (rotated backward = toward user) or
             // 1 (rotated forward = away from user)
             s32 Delta = GET_WHEEL_DELTA_WPARAM(WParam);
-            GlobalMouseWheelZ = Delta / WHEEL_DELTA; // COULDDO: += for stepped view?
+            GlobalMouseWheelZ += Delta / WHEEL_DELTA;
         } break;
 
         default:
@@ -692,6 +692,7 @@ wWinMain(HINSTANCE Instance,
 
                     {
                         TIMED_BLOCK("Win32 Message Processing");
+                        GlobalMouseWheelZ = 0; // NOTE: Must be above ProcessPendingMessages to clear
                         Win32ProcessPendingMessages(State, NewKeyboardController);
                     }
 
