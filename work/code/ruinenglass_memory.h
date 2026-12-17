@@ -14,7 +14,7 @@ struct memory_arena
     platform_memory_block *CurrentBlock;
     memory_index MinimumBlockSize;
 
-    u64 AllocationFlags;
+    enum64(platform_memory_block_flags) AllocationFlags;
     s32 TempCount;
 };
 
@@ -72,7 +72,7 @@ enum arena_push_flag
 };
 struct arena_push_params
 {
-    u32 Flags;
+    enum32(arena_push_flag) Flags;
     u32 Alignment;
 };
 
@@ -120,7 +120,7 @@ NoClear(void)
 
 struct arena_bootstrap_params
 {
-    u64 AllocationFlags;
+    enum64(platform_memory_block_flags) AllocationFlags;
     umm MinimumBlockSize;
 };
 

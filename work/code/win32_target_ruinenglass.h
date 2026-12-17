@@ -84,7 +84,7 @@ struct win32_memory_block
     // NOTE: Never touched by the arena; arena could only touch them with an accidental overwrite
     win32_memory_block *Prev;
     win32_memory_block *Next;
-    u64 LoopingFlags;
+    enum64(win32_memory_block_flag) LoopingFlags;
 };
 
 // STUDY: Keep reading in until you have a base pointer of 0, then you

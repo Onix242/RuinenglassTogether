@@ -211,7 +211,6 @@ InitParticleCache(particle_cache *Cache, game_assets *Assets)
     asset_vector MatchVector = {};
     MatchVector.E[Tag_FacingDirection] = 0.0f;
 
-    Cache->FireSystem.BitmapID = GetBestMatchBitmapFrom(Assets,
-                                                        Asset_Head, &MatchVector);
+    Cache->FireSystem.BitmapID = GetBestMatchBitmapFrom(Assets, Asset_Head, &MatchVector);
 }
 

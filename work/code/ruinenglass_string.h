@@ -296,7 +296,7 @@ WrapZ(char *Z)
 //
 
 // NOTE(chowie): Log10 should really start from 0
-inline s32
+internal s32
 NumDigitsLog10(u32 Value)
 {
     u32 Result = 0;

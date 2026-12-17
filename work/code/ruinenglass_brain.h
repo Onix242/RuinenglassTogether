@@ -69,14 +69,14 @@ struct brain_slot
     u16 Index;
 };
 internal b32
-IsType(brain_slot Slot, brain_type Type)
+IsType(brain_slot Slot, enum32(brain_type) Type)
 {
     b32 Result = ((Slot.Index != 0) && (Slot.Type == (u16)Type));
     return(Result);
 }
 
 internal brain_slot
-SpecialBrainSlot(brain_type Type)
+SpecialBrainSlot(enum32(brain_type) Type)
 {
     brain_slot Result = {(u16)Type, 0};
     return(Result);
@@ -87,7 +87,7 @@ SpecialBrainSlot(brain_type Type)
 #define BrainSlotFor(type, Member) BrainSlotFor_(Type_##type, &(((type *)0)->Member) - (entity **)0)
 #define IndexedBrainSlotFor(type, Member, Index) BrainSlotFor_(Type_##type, (u16)(Index) + (u16)((((type *)0)->Member) - (entity **)0))
 internal brain_slot
-BrainSlotFor_(brain_type Type, u16 PackValue)
+BrainSlotFor_(enum32(brain_type) Type, u16 PackValue)
 {
     // STUDY: Removes needing to use .index for slot!
     brain_slot Result = {(u16)Type, PackValue};

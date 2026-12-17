@@ -650,6 +650,8 @@ union m3x3
     f32 E[3][3];
 };
 
+// IMPORTANT: Read all transformations the "math way", not "graphics
+// way"; go right to left.
 union m4x4
 {
     // NOTE: Row Major E[Row][Col]. OpenGL is Column Major!

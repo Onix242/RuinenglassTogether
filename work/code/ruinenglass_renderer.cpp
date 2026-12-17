@@ -763,25 +763,8 @@ GetClipRect(render_group *RenderGroup, object_xform *ObjectXform, rect2 Rectangl
     return(Result);
 }
 
-internal m4x3
-DefaultCameraXform(void)
-{
-    m4x3 Result =
-    {
-        V3(1, 0, 0), // TODO: Integrate m3x3 identity matrix in math.h?
-        V3(0, 1, 0), // m4x4 NoCameraXform = Identity();
-        V3(0, 0, 1),
-        V3(0, 0, 0),
-    };
-
-    return(Result);
-}
-
-// NOTE: "v3 CameraX, v3 CameraY, v3 CameraZ, v3 CameraP" params are for shearing!
-// COULDDO: Change back to m4x4 in param before Day 365 change, so Day
-// 364! Pass default params as identity matrix?
 internal void
-SetCameraXform(render_group *RenderGroup, u32 Flags, f32 FocalLength,
+SetCameraXform(render_group *RenderGroup, enum32(camera_xform_flag) Flags, f32 FocalLength,
                m4x3 Camera = DefaultCameraXform(), // COULDDO: Pass entire transform, remove need for enum "ortho" flags
                f32 NearClipPlane = 0.1f, f32 FarClipPlane = 100.0f,
                b32 Fog = false)

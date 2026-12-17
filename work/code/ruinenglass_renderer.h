@@ -43,7 +43,7 @@ enum render_group_entry_type
 };
 struct render_group_entry_header
 {
-    u16 Type; // COULDDO: Remove this type field?
+    enum16(render_group_entry_type) Type; // COULDDO: Remove this type field?
 #if BUILD_SLOW
     u32 DebugTag;
 #endif
@@ -88,25 +88,13 @@ struct object_xform // TODO: Remove this, was only useful for 2D pipeline
     f32 Scale;
 };
 
-struct camera_xform
-{
-    b32 Orthographic;
-    f32 FocalLength; // NOTE: How far away from monitor
-    v3 CameraP; // NOTE: Offset in relation to ground etc.
-};
-
-enum camera_xform_flag
-{
-    Camera_IsOrtho = BitSet(0),
-    Camera_IsDebug = BitSet(1), // NOTE: Sets game camera or debug camera
-};
-
 struct render_xform
 {
     m4x3 Delta;
     m4x4_inv Proj; // IMPORTANT: Combines both world camera transform + projection matrix
 };
 
+// TODO: Collapse this down into game_render_commands
 struct render_group
 {
     struct game_assets *Assets;
@@ -260,20 +248,6 @@ struct texture_op
         texture_op_deallocate Deallocate;
     };
 };
-
-struct camera_params
-{
-    f32 FocalLength;
-};
-internal camera_params
-GetStandardCameraParams(u32 WidthInPixels, f32 FocalLength)
-{
-    camera_params Result;
-
-    Result.FocalLength = FocalLength; // NOTE: Changes how much contraction there's for the perspective
-
-    return(Result);
-}
 
 #define RUINENGLASS_RENDERER_H
 #endif

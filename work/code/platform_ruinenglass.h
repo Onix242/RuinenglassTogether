@@ -245,14 +245,14 @@ enum platform_memory_block_flags
 };
 typedef struct platform_memory_block
 {
-    u64 Flags;
+    enum64(platform_memory_block_flags) Flags;
     u64 Size;
     u8 *Base;
     umm Used;
     platform_memory_block *ArenaPrev;
 } platform_memory_block;
 
-#define PLATFORM_GET_ALL_FILES_OF_TYPE_BEGIN(name) platform_file_group name(platform_file_type Type)
+#define PLATFORM_GET_ALL_FILES_OF_TYPE_BEGIN(name) platform_file_group name(enum32(platform_file_type) Type)
 typedef PLATFORM_GET_ALL_FILES_OF_TYPE_BEGIN(platform_get_all_files_of_type_begin);
 
 #define PLATFORM_GET_ALL_FILES_OF_TYPE_END(name) void name(platform_file_group *FileGroup)
@@ -274,7 +274,7 @@ struct platform_work_queue;
 #define PLATFORM_WORK_QUEUE_CALLBACK(name) void name(platform_work_queue *Queue, void *Data)
 typedef PLATFORM_WORK_QUEUE_CALLBACK(platform_work_queue_callback);
 
-#define PLATFORM_ALLOCATE_MEMORY(name) platform_memory_block *name(memory_index Size, u64 Flags)
+#define PLATFORM_ALLOCATE_MEMORY(name) platform_memory_block *name(memory_index Size, enum64(platform_memory_block_flags) Flags)
 typedef PLATFORM_ALLOCATE_MEMORY(platform_allocate_memory);
 
 #define PLATFORM_DEALLOCATE_MEMORY(name) void name(platform_memory_block *Block)

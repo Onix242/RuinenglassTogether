@@ -1978,6 +1978,20 @@ ZRotation(f32 Angle)
     return(Result);
 }
 
+internal m4x4
+Translation(v3 T)
+{
+    m4x4 Result =
+    {
+        {{1, 0, 0, T.x},
+         {0, 1, 0, T.y},
+         {0, 0, 1, T.z},
+         {0, 0, 0, 1}}
+    };
+
+    return(Result);
+}
+
 // TODO: STUDY: HmH 371 55:13 Make a Set8() call, is this actually correct?
 internal void
 Set8(u32 Result[4][4], u32 Value)
@@ -2159,6 +2173,20 @@ M4x3(m4x4 m, v3 p)
         GetColumn(m, 1),
         GetColumn(m, 2),
         p,
+    };
+
+    return(Result);
+}
+
+internal m4x3
+M4x3(m4x4 m)
+{
+    m4x3 Result =
+    {
+        GetColumn(m, 0),
+        GetColumn(m, 1),
+        GetColumn(m, 2),
+        GetColumn(m, 3),
     };
 
     return(Result);

@@ -28,7 +28,7 @@ MakeSimpleGroundedCollision(v3 Dim, v3 Offset = V3(0, 0, 0))
 }
 
 internal void
-AddPiece(entity *Entity, asset_type_id AssetType, v2 Dim, v3 Offset, v4 Colour, u32 Flags = 0)
+AddPiece(entity *Entity, enum32(asset_type_id) AssetType, v2 Dim, v3 Offset, v4 Colour, u32 Flags = 0)
 {
     Assert(Entity->PieceCount < Len(Entity->Pieces));
     entity_visible_piece *Piece = Entity->Pieces + Entity->PieceCount++;
@@ -40,7 +40,7 @@ AddPiece(entity *Entity, asset_type_id AssetType, v2 Dim, v3 Offset, v4 Colour, 
 }
 
 internal void
-AddPiece(entity *Entity, asset_type_id AssetType, f32 Height, v3 Offset, v4 Colour, u32 Flags = 0)
+AddPiece(entity *Entity, enum32(asset_type_id) AssetType, f32 Height, v3 Offset, v4 Colour, u32 Flags = 0)
 {
     AddPiece(Entity, AssetType, V2(0, Height), Offset, Colour, Flags);
 }
@@ -347,7 +347,7 @@ AddWall(world_mode *WorldMode, world_p P, traversable_reference StandingOn)
     // with a data layout, like a scripting language approach. Records
     // with functions to use based on a few calls into params and
     // unpacking them in that way - quite limited.
-    AddPiece(Entity, Asset_Tree, 2.5f, V3(0, 0, 0), V4(1, RandomUnilateral(&WorldMode->EffectsEntropy), 1, 1));
+    AddPiece(Entity, Asset_Tree, 2.5f, V3(0, 0, 0), V4(1, RandomUnilateral(&WorldMode->FXEntropy), 1, 1));
 
     Entity->Occupying = StandingOn;
 
@@ -409,9 +409,9 @@ AddPlayer(world_mode *WorldMode, sim_region *SimRegion, traversable_reference St
     Glove->BrainSlot = BrainSlotFor(brain_hero, Glove);
     Glove->BrainID = BrainID;
 
-    if(WorldMode->Camera.FollowingEntityIndex.Value == 0)
+    if(WorldMode->MapCamera.FollowingEntityIndex.Value == 0)
     {
-        WorldMode->Camera.FollowingEntityIndex = Head->ID;
+        WorldMode->MapCamera.FollowingEntityIndex = Head->ID;
     }
 
     entity_id Result = Head->ID;
@@ -432,6 +432,13 @@ AddPlayer(world_mode *WorldMode, sim_region *SimRegion, traversable_reference St
     WorldMode->CreationRegion = 0;
 }
 
+internal f32
+GetCameraOffsetZForDim(s32 XCount, s32 YCount)
+{
+    f32 Result = 8.0f;
+    return(Result);
+}
+
 internal void
 InitWorld(game_state *GameState, tran_state *TranState)
 {
@@ -447,7 +454,7 @@ InitWorld(game_state *GameState, tran_state *TranState)
 
     random_series PCG;
     RandomSeed(&PCG, 1234);
-    WorldMode->EffectsEntropy = PCG;
+    WorldMode->FXEntropy = PCG;
     WorldMode->TypicalFloorHeight = 5.0f;
     WorldMode->DebugCameraControls.Pitch = Pi32*0.15f;
 
@@ -642,7 +649,7 @@ InitWorld(game_state *GameState, tran_state *TranState)
     world_p NewCameraP = {};
     v3s CameraTile = {RoomCenterTileX, RoomCenterTileY, LastScreenZ};
     NewCameraP = ChunkPFromTileP(WorldMode->World, CameraTile);
-    WorldMode->Camera.P = WorldMode->Camera.SimCenter = NewCameraP; // STUDY: All values equals to the right-most, so NewCameraP!
+    WorldMode->MapCamera.P = WorldMode->MapCamera.SimCenter = NewCameraP; // STUDY: All values equals to the right-most, so NewCameraP!
 
     EndWorldChange(WorldMode->CreationRegion, WorldMode->World);
     WorldMode->CreationRegion = 0; // NOTE: Incase someone tries to use it, crash
@@ -760,8 +767,6 @@ PLATFORM_WORK_QUEUE_CALLBACK(DoWorldSim)
     EndSim(&WorldSim, World);
 }
 
-f32 WheelScrollZ;
-
 internal b32
 UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_group *RenderGroup, v2s WinDim,
                          game_input *Input, world_mode *WorldMode)
@@ -771,7 +776,6 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
     v4 FogColour = FogPalette(SilentHGrey);
     Clear(RenderGroup, FogColour); // NOTE: Clear should always be before camera xform
 
-    v3 CameraOffset = V3(0, 0, WorldMode->Camera.OffsetZ);
     v3 MouseP = {};
     if(Input)
     {
@@ -795,10 +799,10 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         game_controller_input *Controller = GetController(Input, 0);
         if(TapDown(Controller->ActionUp))
         {
-            WorldMode->UseDebugCamera = !WorldMode->UseDebugCamera;
+            WorldMode->UseRepligramCamera = !WorldMode->UseRepligramCamera;
         }
 
-        if(WorldMode->UseDebugCamera)
+        if(WorldMode->UseRepligramCamera)
         {
             if(HoldDown(Input->MouseButtons[PlatformMouseButton_Left]))
             {
@@ -845,33 +849,21 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
 
     world *World = WorldMode->World;
 
-    f32 FocalLength = 0.6f;
-    camera_params Camera = GetStandardCameraParams(WinDim.Width, FocalLength);
-    WorldMode->CameraControls = {0.025f*Pi32, 0, 0};
+    WorldMode->MapCamera.Controls = {0.025f*Pi32, 0, 0};
+    v3 DeltaFromSim = Subtract(World, &WorldMode->MapCamera.P, &WorldMode->MapCamera.SimCenter);
 
-    m4x4 CameraOrientation = ZRotation(WorldMode->CameraControls.Orbit)*XRotation(WorldMode->CameraControls.Pitch);
-    v3 DeltaFromSim = Subtract(World, &WorldMode->Camera.P, &WorldMode->Camera.SimCenter);
-    v3 CameraXForm = CameraOrientation*(CameraOffset + DeltaFromSim + V3(0, 0, WorldMode->CameraControls.Dolly)); // NOTE: Placing camera
+    camera MapCamera = GetStandardCamera(WorldMode->MapCamera.Controls, 0,
+                                         V3(0, 0, WorldMode->MapCamera.OffsetZ) + DeltaFromSim);
+    ViewFromCamera(RenderGroup, &MapCamera, true);
 
-    f32 NearClipPlane = 0.1f;
-    f32 FarClipPlane = 100.0f;
-
-    // NOTE: Game camera
-    SetCameraXform(RenderGroup, 0, Camera.FocalLength,
-                   M4x3(CameraOrientation, CameraXForm),
-                   NearClipPlane, FarClipPlane, true); // NOTE: Inverting camera xform
-
-    if(WorldMode->UseDebugCamera)
+    if(WorldMode->UseRepligramCamera)
     {
-        CameraOrientation = ZRotation(WorldMode->DebugCameraControls.Orbit)*XRotation(WorldMode->DebugCameraControls.Pitch);
-        CameraXForm = CameraOrientation*(CameraOffset + V3(0, 0, WorldMode->DebugCameraControls.Dolly));
-
-        SetCameraXform(RenderGroup, Camera_IsDebug, Camera.FocalLength,
-                       M4x3(CameraOrientation, CameraXForm),
-                       NearClipPlane, FarClipPlane, false);
+        camera RepligramCamera = GetStandardCamera(WorldMode->DebugCameraControls, Camera_IsDebug,
+                                                   V3(0, 0, WorldMode->MapCamera.OffsetZ));
+        ViewFromCamera(RenderGroup, &RepligramCamera, false);
     }
 
-    rect3 WorldCameraRect = GetCameraRectangleAtTarget(RenderGroup, WorldMode->Camera.OffsetZ);
+    rect3 WorldCameraRect = GetCameraRectangleAtTarget(RenderGroup, WorldMode->MapCamera.OffsetZ);
     rect2 ScreenBounds = AddDiameterTo(V2(0, 0), V2(WorldCameraRect.Max.x - WorldCameraRect.Min.x,
                                                     WorldCameraRect.Max.y - WorldCameraRect.Min.y));
     // NOTE: Effectively a culling value, want to set based on what renderer can see
@@ -880,7 +872,10 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
     CameraBoundsInMeters.Min.z = -3.0f*WorldMode->TypicalFloorHeight;
     CameraBoundsInMeters.Max.z =  1.0f*WorldMode->TypicalFloorHeight;
 
+    // TODO: Move away from sim regions being determined by the
+    // camera, because "brains" can be split by simulation boundaries.
     rect3 SimBounds = AddDiameterTo(V3(0, 0, 0), 3.0f*WorldMode->StandardRoomDim);
+    SimBounds = Union(AddRadiusTo(WorldCameraRect, V3(5, 5, 0)), SimBounds); // NOTE: For slightly larger regions
 
 #if 0
     // STUDY: Like a tiled render work for the world, but sim
@@ -912,7 +907,7 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
     f32 dt = Input->dtForFrame;
     // NOTE: Simulates primary region
     world_sim WorldSim = BeginSim(&TranState->TranArena, World,
-                                  WorldMode->Camera.SimCenter, SimBounds, dt);
+                                  WorldMode->MapCamera.SimCenter, SimBounds, dt);
     {
         CheckForJoiningPlayers(Input, GameState, WorldMode, WorldSim.SimRegion);
 
@@ -927,18 +922,18 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
         // current frame. Output vertex buffer data, we just won't set
         // the camera transforms after the simulation.
 
-        world_p LastP = WorldMode->Camera.P;
+        world_p LastP = WorldMode->MapCamera.P;
 
         // STUDY: Beginsim > update camera > set the
         // camera. Then you wouldn't need to save the camera frame to
         // frame and can know it directly.
-        entity *CameraEntity = GetEntityByID(WorldSim.SimRegion, WorldMode->Camera.FollowingEntityIndex);
+        entity *CameraEntity = GetEntityByID(WorldSim.SimRegion, WorldMode->MapCamera.FollowingEntityIndex);
         if(CameraEntity)
         {
-            UpdateCameraForEntityMovement(&WorldMode->Camera, WorldSim.SimRegion, World, CameraEntity, dt);
+            UpdateCameraForEntityMovement(&WorldMode->MapCamera, WorldSim.SimRegion, World, CameraEntity, dt, 8.0f);
         }
 
-        v3 FrameToFrameCameraDeltaP = Subtract(World, &WorldMode->Camera.P, &LastP); // NOTE: In world space
+        v3 FrameToFrameCameraDeltaP = Subtract(World, &WorldMode->MapCamera.P, &LastP); // NOTE: In world space
         // STUDY: Can render a fade out particles when there's not an entity associated with them anymore
         UpdateAndRenderParticleSystems(WorldMode->ParticleCache, dt, RenderGroup, -FrameToFrameCameraDeltaP);
 

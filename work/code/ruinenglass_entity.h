@@ -113,11 +113,11 @@ enum entity_visible_piece_flag
 };
 struct entity_visible_piece
 {
-    asset_type_id AssetType;
+    enum32(asset_type_id) AssetType;
     v2 Dim;
     v3 Offset;
     v4 Colour;
-    u32 Flags;
+    enum32(entity_visible_piece_flag) Flags;
 };
 
 // TODO(chowie): I think all entities should have a basis vector?
@@ -158,7 +158,7 @@ introspect(category:"regular butter") struct entity
     brain_slot BrainSlot; // NOTE: These are the 'entity types'
     brain_id   BrainID;
     
-    u32 CameraBehaviour;
+    enum32(camera_behaviour) CameraBehaviour;
     f32 CameraMinVelocity;
     f32 CameraMaxVelocity;
     f32 CameraMinTime;
@@ -169,7 +169,7 @@ introspect(category:"regular butter") struct entity
     // NOTE: Everything below is not worked out yet
     //
 
-    u32 Flags;
+    enum32(entity_flags) Flags;
 
     // STUDY: Acceleration doesn't persist frame-to-frame, only blocks
     // being positioned to. ddP is thus only a temporary accumulator,
@@ -201,7 +201,7 @@ introspect(category:"regular butter") struct entity
     v2 WalkableDim;
     f32 WalkableHeight;
 
-    entity_movement_mode MovementMode;
+    enum32(entity_movement_mode) MovementMode;
     f32 tMovement;
     traversable_reference Occupying;
     traversable_reference CameFrom;

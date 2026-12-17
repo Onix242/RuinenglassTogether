@@ -148,7 +148,7 @@ FairmathFnma(f32 Avg, f32 t)
 // RESOURCE(): Averaging with Lerp - https://blog.demofox.org/2016/08/23/incremental-averaging/
 // IMPORTANT(chowie): Weave in the types of gains you're looking for
 internal fairmath
-FairmathOpInternal(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
+FairmathOpInternal(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
 {
     fairmath Result = {};
 
@@ -213,7 +213,7 @@ struct fairmath_result
 
 // NOTE(chowie): Dev-facing 01 v2 - can do this for subsequent times
 internal fairmath_result
-FairmathOp01(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
+FairmathOp01(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
 {
     fairmath FairmathOp = FairmathOpInternal(Op, Value, StatOutcome);
 
@@ -225,7 +225,7 @@ FairmathOp01(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatO
 
 // NOTE(chowie): User-facing percent v2 - can do this for the first time
 internal fairmath_result
-FairmathOp(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
+FairmathOp(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
 {
     Assert((Value.x >= 0.0f) && (Value.x <= 100.0f) &&
            (Value.y >= 0.0f) && (Value.y <= 100.0f));
@@ -234,7 +234,7 @@ FairmathOp(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOut
 }
 
 internal fairmath_result
-FairmathOpClamp(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
+FairmathOpClamp(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
 {
     fairmath_result Result = FairmathOp01(Op, Clamp01MapToRange(0, Value, 100), StatOutcome);
     return(Result);
@@ -252,7 +252,7 @@ FairmathOp(fairmath_op Op, f32 Min, v2 Value, f32 Max, fairmath_stat_outcome Sta
 // the stat gains to be too dramatic e.g. t = max of 20%
 // NOTE(chowie): Custom range that's _different_ for both .Avg and .t
 internal fairmath_result
-FairmathOp(fairmath_op Op, v2 Min, v2 Value, v2 Max, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
+FairmathOp(enum32(fairmath_op) Op, v2 Min, v2 Value, v2 Max, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
 {
     fairmath_result Result = FairmathOp01(Op, Clamp01MapToRange(Min, Value, Max), StatOutcome);
     return(Result);

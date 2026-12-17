@@ -193,7 +193,8 @@ EndDebugStat(debug_stat *Stat)
 }
 
 internal memory_index
-DEBUGEventToText(char *Buffer, char *End, debug_element *Element, debug_event *Event, u32 Flags)
+DEBUGEventToText(char *Buffer, char *End, debug_element *Element,
+                 debug_event *Event, enum32(debug_variable_to_text_flag) Flags)
 {
     char *At = Buffer;
 
@@ -1556,7 +1557,8 @@ GetGroupForHierarchicalName(debug_state *DebugState, debug_variable_link *Parent
 
 // TODO: Too much is happening in this function, it 1) Adds to group 2) Adds to Heirarchy
 internal debug_element *
-GetOrCreateElement(debug_state *DebugState, debug_event *Event, debug_variable_link *Parent, u32 Op)
+GetOrCreateElement(debug_state *DebugState, debug_event *Event, debug_variable_link *Parent,
+                   enum32(debug_element_add_op) Op)
 {
     Assert(Event->GUID);
 

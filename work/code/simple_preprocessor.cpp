@@ -60,7 +60,7 @@ enum token_type
 };
 struct token
 {
-    token_type Type;
+    enum32(token_type) Type;
     
     size_t TextLength;
     char *Text;
@@ -250,7 +250,7 @@ GetToken(tokenizer *Tokenizer)
 }
 
 static bool
-RequireToken(tokenizer *Tokenizer, token_type DesiredType)
+RequireToken(tokenizer *Tokenizer, enum32(token_type) DesiredType)
 {
     token Token = GetToken(Tokenizer);
     bool Result = (Token.Type == DesiredType);

@@ -550,7 +550,7 @@ DeleteEntity(sim_region *Region, entity *Entity)
 // the change over point.
 internal void
 UpdateCameraForEntityMovement(game_camera *Camera, sim_region *SimRegion, world *World, entity *Entity,
-                              f32 dt)
+                              f32 dt, f32 CameraOffsetZ)
 {
     // NOTE: Only going to call this for one particular entity; no one else calls!
     Assert(Entity->ID.Value == Camera->FollowingEntityIndex.Value);
@@ -623,7 +623,9 @@ UpdateCameraForEntityMovement(game_camera *Camera, sim_region *SimRegion, world 
         v3 SimCenter = V3(GetCenter(RoomVolume).xy, RoomVolume.Min.z);
 
         v3 TargetP = SimCenter;
-        f32 TargetOffsetZ = 8.0f;
+        // TODO: Hook InRoom->CameraOffset.z into initworld!
+        f32 TargetOffsetZ = InRoom->CameraOffset.z = CameraOffsetZ;
+
         if(SpecialCamera && (Camera->tInSpecial > SpecialCamera->CameraMinTime))
         {
             // NOTE: Camera follows entity, sim region isn't thinking
@@ -988,7 +990,7 @@ enum traversable_search_flag
 // STUDY: Overwrites ClosestP
 internal b32
 GetClosestTraversable(sim_region *SimRegion, v3 FromP, traversable_reference *Result,
-                      u32 Flags = 0)
+                      enum32(traversable_search_flag) Flags = 0)
 {
     TIMED_FUNCTION();
 
@@ -1038,7 +1040,7 @@ GetClosestTraversable(sim_region *SimRegion, v3 FromP, traversable_reference *Re
 internal b32
 GetClosestTraversableAlongRay(sim_region *SimRegion, v3 FromP, v3 Dir,
                               traversable_reference Skip, traversable_reference *Result,
-                              u32 Flags = 0)
+                              enum32(traversable_search_flag) Flags = 0)
 {
     TIMED_FUNCTION();
 
@@ -1067,7 +1069,7 @@ struct closest_entity
     f32 DistanceSq;
 };
 internal closest_entity
-GetClosestEntityWithBrain(sim_region *SimRegion, v3 P, brain_type Type, f32 MaxRadius = 20.0f)
+GetClosestEntityWithBrain(sim_region *SimRegion, v3 P, enum32(brain_type) Type, f32 MaxRadius = 20.0f)
 {
     closest_entity Result = {};
     Result.DistanceSq = Sqr(MaxRadius); // NOTE: Max search, same as sqroot

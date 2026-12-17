@@ -47,7 +47,7 @@ struct asset_memory_header
     asset_memory_header *Next;
     asset_memory_header *Prev;
 
-    u32 AssetType;
+    enum32(asset_header_type) AssetType;
     u32 AssetIndex;
     u32 TotalSize;
     union
@@ -62,7 +62,7 @@ struct asset_memory_header
 struct asset
 {
     // NOTE: u16 would be nice, does not work with atomic writes unfortunately!
-    u32 State;
+    enum32(asset_state) State;
     asset_memory_header *Header;
 
     hha_asset HHA;
@@ -103,7 +103,7 @@ struct asset_memory_block
     asset_memory_block *Prev;
     asset_memory_block *Next;
     // NOTE: u64 for alignment reasons otherwise would be u32
-    u64 Flags;
+    enum64(asset_memory_block_flags) Flags;
     memory_index Size;
 };
 
@@ -349,7 +349,7 @@ struct load_asset_work
     u64 Size;
     void *Destination;
 
-    finalise_asset_operation FinaliseOperation;
+    enum32(finalise_asset_operation) FinaliseOperation;
     u32 FinalState;
 
     platform_texture_op_queue *TextureOpQueue;

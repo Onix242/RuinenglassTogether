@@ -61,7 +61,7 @@ struct debug_view
     debug_id ID;
     debug_view *NextInHashInternal; // TODO: Double check this is internally chained
 
-    debug_view_type Type;
+    enum32(debug_view_type) Type;
     union
     {
         debug_view_inline_block InlineBlock;

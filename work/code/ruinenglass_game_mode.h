@@ -40,6 +40,7 @@ internal void EndTaskWithMemory(task_with_memory *Task);
 // functions may need reordering into new files? May need a preprocessor
 #include "ruinenglass_world.cpp"
 
+#include "ruinenglass_camera.h"
 #include "ruinenglass_brain.h"
 #include "ruinenglass_entity.h"
 #include "ruinenglass_sim_region.h"
@@ -50,6 +51,7 @@ internal void EndTaskWithMemory(task_with_memory *Task);
 #include "ruinenglass_audio.cpp"
 
 #include "ruinenglass_renderer.cpp"
+#include "ruinenglass_camera.cpp"
 #include "ruinenglass_particles.cpp"
 #include "ruinenglass_sim_region.cpp"
 #include "ruinenglass_entity.cpp"
@@ -105,7 +107,7 @@ struct game_state
     audio_state AudioState;
     playing_sound *Music;
 
-    game_mode GameMode;
+    enum32(game_mode) GameMode;
     union
     {
         main_menu_mode *MainMenuMode;
@@ -115,7 +117,7 @@ struct game_state
     };
 };
 
-internal void SetGameMode(game_state *GameState, tran_state *TranState, game_mode GameMode);
+internal void SetGameMode(game_state *GameState, tran_state *TranState, enum32(game_mode) GameMode);
 
 //
 //

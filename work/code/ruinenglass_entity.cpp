@@ -76,7 +76,7 @@ DEBUGPickEntity(sim_region *SimRegion, entity *Entity,
 #if 0
         forN(u32, VolumeIndex, Entity->Collision->VolumeCount)
         {
-            entity_collision_volume *Volume = Entity->Collision->Volumes + VolumeIndex;                        
+            entity_collision_volume *Volume = Entity->Collision->Volumes + VolumeIndex;
 
             v3 LocalMouseP = Unproject(RenderGroup, *EntityXform, GET_DEBUG_MOUSE_P(), 1.0f);
 
@@ -329,6 +329,10 @@ UpdateAndRenderEntities(f32 TypicalFloorHeight, sim_region *SimRegion, f32 dt,
                     v4 Colour = Piece->Colour;
                     if(Piece->Flags & PieceType_Cube)
                     {
+                        // TODO: Swap over to textures via
+                        // GetBestMatchBitmapFrom(Assets, Asset_Tuft,
+                        // &MatchVector). To set the default colour,
+                        // set to V4(1, 1, 1, 1).
                         PushCube(RenderGroup, RenderGroup->Commands->WhiteBitmap, EntityXform.OffsetP + Piece->Offset, Piece->Dim, Colour);
                     }
                     else

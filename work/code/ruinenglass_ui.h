@@ -44,7 +44,7 @@ enum debug_interaction_type
 struct debug_interaction
 {
     debug_id ID;
-    debug_interaction_type Type;
+    enum32(debug_interaction_type) Type;
 
     // NOTE: Want to store multiple parameters of an interaction,
     // both Element and Type to set the element to
