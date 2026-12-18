@@ -319,7 +319,7 @@ DebugList(memory_arena *ModeArena, memory_arena *AudioArena, memory_arena *TranA
         DEBUG_DATA_BLOCK("Simulation");
         DEBUG_VALUE(Global_Timestep_Percentage);
         DEBUG_B32(Global_Simulation_UseSpaceOutlines);
-        DEBUG_B32(Global_Simulation_Vibration);
+        DEBUG_B32(Global_Simulation_ControllerRumble);
     }
 
     {
