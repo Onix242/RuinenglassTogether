@@ -9,7 +9,7 @@ global b32 Global_Particles_Test = false;
 global b32 Global_Particles_ShowGrid = false;
 global b32 Global_Simulation_UseSpaceOutlines = false;
 global f32 Global_Timestep_Percentage = 100.0f;
-global b32 Global_Simulation_Vibration = false;
+global b32 Global_Simulation_ControllerRumble = false;
 
 global b32 Global_Simulation_InvertedZoom = -1; // TODO: Support ? 1 : -1 + add to UI interface
 

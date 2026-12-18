@@ -322,6 +322,29 @@ GetWindowRefreshHz(HWND Window)
     return(Result);
 }
 
+internal void
+LockCursorToCenter(HWND Window)
+{
+    RECT ClientRect;
+    GetClientRect(Window, &ClientRect);
+
+    // NOTE: Clips cursor to window (needs ClipCursor(0) after)
+    // {
+    POINT TopLeft = { ClientRect.left, ClientRect.top };
+    POINT BottomRight = { ClientRect.right, ClientRect.bottom };
+    ClientToScreen(Window, &TopLeft);
+    ClientToScreen(Window, &BottomRight);
+
+    RECT ScreenRect = { TopLeft.x, TopLeft.y, BottomRight.x, BottomRight.y };
+    ClipCursor(&ScreenRect);
+    // }
+
+    // NOTE: Calculate center in screen coordinates, snaps cursor
+    v2s Center = V2S(TopLeft.x + (ClientRect.right  - ClientRect.left) / 2,
+                     TopLeft.y + (ClientRect.bottom - ClientRect.top) / 2);
+    SetCursorPos(Center.x, Center.y);
+}
+
 //
 //
 //

@@ -7,16 +7,17 @@
    ======================================================================== */
 
 /*
-  TODO: Not a final platform layer
+  TODO: For the final platform layer
 
-  - Make the right calls so Windows does not think we're *still loading* a bit after we start
   - Saved games locations
   - Getting a handle to own executable file
   - Raw Input (support for multiple keyboard) RESOURCE: https://github.com/MysteriousJ/Joystick-Input-Examples
-  - ClipCursor() (for multimonitor support)
-  - QueryCancelAutoplay
   - GetKeyboardLayout (for French keyboards, international WASD support)
   - ChangeDisplaySettings option if we detect slow fullscreen blit?
+  - Scan Codes? https://handmade.network/forums/articles/t/2823-keyboard_inputs_-_scancodes%252C_raw_input%252C_text_input%252C_key_names
+
+  ~ QueryCancelAutoplay
+  ~ ClipCursor() (for multimonitor support)
 
   More to come!!!
 */
@@ -57,7 +58,8 @@ global b32 GlobalVulkanRenderer;
 global b32 GlobalRunning;
 global s32 GlobalMouseWheelZ;
 global b32 GlobalPause; // TODO: Fix! Currently blacks the screen render.
-global b32 DEBUGGlobalShowCursor;
+global b32 GlobalShowCursor;
+global b32 GlobalFPSCursorLock;
 global WINDOWPLACEMENT GlobalWindowPosition = {sizeof(GlobalWindowPosition)};
 
 #include "win32_target_ruinenglass.h"
@@ -122,12 +124,12 @@ Win32ProcessTriggerValue(BYTE Value, SHORT DeadZoneThreshold)
 }
 
 internal void
-Win32SetControllerVibration(void)
+Win32SetControllerRumble(void)
 {
-    XINPUT_VIBRATION Vibration;
-    Vibration.wLeftMotorSpeed = 6000;
-    Vibration.wRightMotorSpeed = 6000;
-    XInputSetState(0, &Vibration);
+    XINPUT_VIBRATION Rumble;
+    Rumble.wLeftMotorSpeed = 6000;
+    Rumble.wRightMotorSpeed = 6000;
+    XInputSetState(0, &Rumble);
 }
 
 //
@@ -340,20 +342,38 @@ Win32MainWindowCallback(HWND   Window,
     {
         case WM_CLOSE:
         {
-            // TODO: Handle this with a message to the user?
             GlobalRunning = false;
         } break;
 
         case WM_SETCURSOR:
         {
-            if(DEBUGGlobalShowCursor)
+            BEGIN_BLOCK("Mouse Cursor");
+
+            // NOTE(chowie): Guards against Alt+Tab
+            if(GlobalFPSCursorLock && GetForegroundWindow() == Window)
+            {
+                LockCursorToCenter(Window);
+            }
+            else
+            {
+                ClipCursor(0);
+            }
+
+            if(GlobalShowCursor)
             {
                 Result = DefWindowProcA(Window, Message, WParam, LParam);
             }
             else
             {
                 SetCursor(0);
+
+                // NOTE: Force immediate redraw while stationary
+                POINT pt;
+                GetCursorPos(&pt);
+                SetCursorPos(pt.x, pt.y);
             }
+
+            END_BLOCK();
         } break;
 
         case WM_ACTIVATEAPP:
@@ -370,7 +390,30 @@ Win32MainWindowCallback(HWND   Window,
 #endif
         } break;
 
-        // COULDDO: Strict ratio sizing of window?
+        // NOTE: Multi-Monitor Support
+        case WM_DPICHANGED:
+        {
+            RECT *CrossToNewMonitor = (RECT*)LParam;
+            SetWindowPos(Window, 0,
+                         CrossToNewMonitor->left, CrossToNewMonitor->top,
+                         CrossToNewMonitor->right - CrossToNewMonitor->left,
+                         CrossToNewMonitor->bottom - CrossToNewMonitor->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        } break;
+
+        // COULDDO: Don't completely know if this code is necessary
+        case WM_KILLFOCUS:
+        {
+            ClipCursor(0);
+            GlobalFPSCursorLock = false;
+        } break;
+
+        case WM_SETFOCUS:
+        {
+            GlobalFPSCursorLock = true;
+        } break;
+
+            // COULDDO: Strict ratio sizing of window?
 //        case WM_SIZING: {
 //            RECT* rc = (RECT*)LParam;
 //            const double targetAspect = 16.0 / 9.0;
@@ -413,9 +456,10 @@ Win32MainWindowCallback(HWND   Window,
 //            return TRUE;
 //        }
 
+        // COULDDO: Handle this as an error - recreate window?
         case WM_DESTROY:
         {
-            // COULDDO: Handle this as an error - recreate window?
+            ClipCursor(0);
             GlobalRunning = false;
         } break;
 
@@ -511,9 +555,7 @@ wWinMain(HINSTANCE Instance,
     Win32LoadWASAPI(&SoundFunc);
     Win32LoadXInput();
 
-#if BUILD_INTERNAL
-    DEBUGGlobalShowCursor = true;
-#endif
+//    GlobalWindowedModeCursorLock = true;
 
     WNDCLASSA WindowClass = {};
     WindowClass.style = CS_HREDRAW|CS_VREDRAW|CS_OWNDC;
@@ -800,11 +842,11 @@ wWinMain(HINSTANCE Instance,
                                     NewController->RTriggerAverage = Win32ProcessTriggerValue(
                                         Pad->bRightTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
 
-                                    if(Global_Simulation_Vibration)
+                                    if(Global_Simulation_ControllerRumble)
                                     {
-                                        if(NewController->IsVibration)
+                                        if(NewController->IsRumble)
                                         {
-                                            Win32SetControllerVibration();
+                                            Win32SetControllerRumble();
                                         }
                                     }
 
@@ -949,6 +991,17 @@ wWinMain(HINSTANCE Instance,
                         if(GameTable.UpdateAndRender)
                         {
                             GameTable.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
+                            if(NewInput->FPSCursorCenter)
+                            {
+                                GlobalFPSCursorLock = false;
+                                GlobalShowCursor = true;
+                            }
+                            else
+                            {
+                                GlobalFPSCursorLock = true;
+                                GlobalShowCursor = false;
+                            }
+
                             if(NewInput->QuitRequested)
                             {
                                 GlobalRunning = false;
@@ -1004,7 +1057,6 @@ wWinMain(HINSTANCE Instance,
                         // overwrite previous samples). Called after audio
                         // engine has been initially loaded.
                     }
-
                     END_BLOCK();
 
                     //

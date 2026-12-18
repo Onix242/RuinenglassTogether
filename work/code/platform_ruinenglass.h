@@ -122,7 +122,7 @@ typedef struct game_controller_input
 {
     b32 IsConnected;
     b32 IsAnalog;
-    b32 IsVibration;
+    b32 IsRumble;
     v2 LStickAverage;
     v2 RStickAverage;
     f32 LTriggerAverage;
@@ -195,8 +195,8 @@ typedef struct game_input
 
     // NOTE: Signals back to platform layer
     b32 QuitRequested;
+    b32 FPSCursorCenter; // NOTE: Locks mouse to center (and hides cursor)
 
-    // NOTE: For debugging only
     game_button_state MouseButtons[PlatformMouseButton_Count];
     v3 Mouse;
     b32 ShiftDown, AltDown, ControlDown;

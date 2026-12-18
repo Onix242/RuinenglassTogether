@@ -802,8 +802,10 @@ UpdateAndRenderWorldMode(game_state *GameState, tran_state *TranState, render_gr
             WorldMode->UseRepligramCamera = !WorldMode->UseRepligramCamera;
         }
 
+        Input->FPSCursorCenter = false;
         if(WorldMode->UseRepligramCamera)
         {
+            Input->FPSCursorCenter = true;
             if(HoldDown(Input->MouseButtons[PlatformMouseButton_Left]))
             {
                 f32 RotSpeed = 0.001f*Pi32;
