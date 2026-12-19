@@ -60,10 +60,21 @@ internal b32
 IsWhitespace(char C)
 {
     b32 Result = ((C == ' ') ||
-                   (C == '\t') ||
-                   (C == '\v') ||
-                   (C == '\f') ||
-                   IsEndOfLine(C));
+                  (C == '\t') ||
+                  (C == '\v') ||
+                  (C == '\f') ||
+                  IsEndOfLine(C));
+
+    return(Result);
+}
+
+internal b32
+IsWhitespaceNoEndOfLine(char C)
+{
+    b32 Result = ((C == ' ') ||
+                  (C == '\t') ||
+                  (C == '\v') ||
+                  (C == '\f'));
 
     return(Result);
 }
@@ -162,9 +173,11 @@ IsDigit(char c)
 }
 
 internal b32
-IsAlpha(char c)
+IsAlpha(char C)
 {
-    b32 Result = ((c ^ 0x40) - 1) < 0x5B; // NOTE(chowie): 
+    b32 Result = (((C >= 'a') && (C <= 'z')) ||
+                  ((C >= 'A') && (C <= 'Z')));
+
     return(Result);
 }
 
@@ -444,6 +457,27 @@ struct d7sam_concat
 //
 //
 //
+// NOTE(chowie): Fuzzy match criteria
+//    1. remove i-th character,
+//    2. replace i-th with an ASCII letters,
+//    3. swap i-th and j-th characters,
+//    4. insert at i-th position an ASCII letter.
+
+//    string Word = CONST_STRING("rebase");
+//    string Misspelled = CONST_STRING("rebsae");
+//
+//    u32 h1[ASCII_BYTE_HISTOGRAM_MAX] = {};
+//    ByteHistogram(h1, Word);
+//
+//    u32 h2[ASCII_BYTE_HISTOGRAM_MAX] = {};
+//    ByteHistogram(h2, Misspelled);
+//
+//    u32 Diff = FuzzyMatch(h1, h2);
+//
+//    char HistogramTextBuffer[64];
+//    _snprintf_s(HistogramTextBuffer, sizeof(HistogramTextBuffer),
+//                "Fuzzy Match Test~ %u\n", Diff);
+//    OutputDebugStringA(HistogramTextBuffer);
 
 // RESOURCE(): http://0x80.pl/notesen/2023-11-20-popcount-suggestions.html
 // IMPORTANT(chowie): Alternative to Levenshtein Distance for fuzzy match!
@@ -896,235 +930,6 @@ StringCreateFromStringZ(memory_arena *Arena, umm Count, u8 *StringZ)
     memcpy(String->Data, StringZ, (umm)Count);
 
     return(String);
-}
-
-//
-// Radix 40
-// RESOURCE(green): https://chrisgreendevelopmentblog.wordpress.com/2024/10/03/approaches-for-efficient-unique-symbols-in-c/
-//
-
-#define RADIX40_MAX_STRING_SIZE 12
-// COULDDO(chowie): Add "@"?
-// IMPORTANT(chowie): API works under assumption of Radix40ToAscii[],
-// convert between custom formats e.g. ConlangRadix40ToAscii[]
-global string Radix40ToAscii        = CONST_STRING("?0123456789_.abcdefghijklmnopqrstuvwxyz"); // 39/40
-global string ConlangRadix40ToAscii = CONST_STRING("?(![{,%}]?)_.abcdefghijklmnopqrstuvwxyz"); // 39/40
-static_assert(sizeof(Radix40ToAscii) == sizeof(ConlangRadix40ToAscii));
-
-// NOTE(chowie): Case-insenstive hash by default
-internal s32
-ToRadix40(u8 c)
-{
-    // NOTE(chowie): Normal order, 0-9, Special char, a-z.
-    // Below is optimised by most frequent/typeable on a keyboard.
-
-    s32 Result = 0;
-    if((c >= 'a') && (c <= 'z'))
-    {
-        Result = 1 + 11 + 1 + (c - 'a');
-    }
-    else if((c >= 'A') && (c <= 'Z')) // NOTE(chowie): Poor man's ToLower, implicit
-    {
-        Result = 1 + 11 + 1 + (c - 'A');
-    }
-    else if(( c >= '0' ) && ( c <= '9' ))
-    {
-        Result = 1 + c - '0';
-    }
-    else
-    {
-        // NOTE(chowie): Mirrors position of numbers in array, offsets 1 + 11.
-        switch(c)
-        {
-            case '(':
-            {
-                Result = 1;
-            } break;
-
-            case '!':
-            {
-                Result = 1 + 1;
-            } break;
-
-            case '[':
-            {
-                Result = 1 + 2;
-            } break;
-
-            case '{':
-            {
-                Result = 1 + 3;
-            } break;
-
-            case ',':
-            {
-                Result = 1 + 4;
-            } break;
-
-            case '%':
-            {
-                Result = 1 + 5;
-            } break;
-
-            case '}':
-            {
-                Result = 1 + 6;
-            } break;
-
-            case ']':
-            {
-                Result = 1 + 7;
-            } break;
-
-            case '?':
-            {
-                Result = 1 + 8;
-            } break;
-
-            case ')':
-            {
-                Result = 1 + 9;
-            } break;
-
-            case '_':
-            case ' ':
-            {
-                Result = 1 + 10;
-            } break;
-
-            case '.':
-            {
-                Result = 1 + 11;
-            } break;
-        };
-    }
-
-    return(Result);
-}
-
-internal u64
-ToRadix40(string String)
-{
-    Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
-
-    u64 Result = 0;
-    for(u8 *Scan = String.Data;
-        *Scan;
-        Scan++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-// COULDDO(chowie): Is prefix or infix function possible?
-internal u64
-ToRadix40(u64 Prefix, string Suffix)
-{
-    u64 Result = Prefix;
-    for(u8 *Scan = Suffix.Data;
-        *Scan;
-        Scan++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-internal u64
-ToRadix40Range(string String, umm Start = 0, umm End = 0)
-{
-    Assert(End <= RADIX40_MAX_STRING_SIZE);
-    Assert(AbsDifferenceClampAboveZero((u32)Start, (u32)End) <= RADIX40_MAX_STRING_SIZE);
-
-    u64 Result = 0;
-    umm Count = 0 + Start;
-    for(u8 *Scan = String.Data + Start;
-        *Scan && (Count < End);
-        Scan++, Count++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-internal u64
-ToRadix40Chop(string String, umm End)
-{
-    Assert(End <= RADIX40_MAX_STRING_SIZE);
-
-    u64 Result = 0;
-
-    umm Count = 0;
-    for(u8 *Scan = String.Data;
-        *Scan && (Count < End);
-        Scan++, Count++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-internal u64
-ToRadix40Skip(string String, umm Start)
-{
-    Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
-    Assert(Start <= String.Size);
-
-    u64 Result = 0;
-    for(u8 *Scan = String.Data + Start;
-        *Scan;
-        Scan++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-internal string
-FromRadix40(memory_arena *Arena, u64 Radix, b32 SymIndicator = false, string Ref = Radix40ToAscii)
-{
-    string Result = {};
-    Result.Data = PushArray(Arena, u8, RADIX40_MAX_STRING_SIZE);
-
-    *(--Result.Data) = '\0'; // TODO(chowie): Unnecessary? To remove because of pascal-style strings
-    while(Radix)
-    {
-        *(--Result.Data) = Ref.Data[Radix % 40];
-        Radix /= 40;
-        Result.Size++;
-    }
-
-    if(SymIndicator && (Ref.Data == Radix40ToAscii.Data))
-    {
-        *(--Result.Data) = '$'; // COULDDO(chowie): Optional symbol indicator, "sym_"?
-        Result.Size++;
-    }
-
-    return(Result);
-}
-
-// NOTE(chowie): Appends chars at end of string like djb2 hash()
-// COULDDO(chowie): Improve adding a single character without fromradix40()?
-internal u64
-ToRadix40Sing(u64 Prefix, u64 Suffix)
-{
-    u64 Result = Prefix;
-    Result = 40*Result + Suffix;
-    return(Result);
-}
-// TODO(chowie): Slow-path, converts with from. Check if this is wrong!
-internal u64
-ToRadix40Mult(memory_arena *Arena, u64 Prefix, u64 Suffix)
-{
-    string FromRadixStringTest = FromRadix40(Arena, Suffix, false);
-    u64 nValue = ToRadix40(Prefix, FromRadixStringTest);
-    return(nValue);
 }
 
 // RESOURCE(): https://github.com/mojobojo/smaz/blob/master/smaz.c
