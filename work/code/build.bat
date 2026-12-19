@@ -26,6 +26,13 @@ set LibsFlags=       user32.lib gdi32.lib winmm.lib opengl32.lib
 set LinkerShared=   -link -CETCOMPAT -incremental:no -opt:ref
 set LinkerFlags=    %LinkerShared% %LibsFlags%
 
+set SeparateEXEBuildFlags=     -DBUILD_INTERNAL=1 -DBUILD_SLOW=1 -DBUILD_WIN32=1
+set SeparateEXEWarningFlags=   -WX -W4 -wd4201 -wd4100 -wd4189 -wd4505 -wd4127 -wd4477
+set SeparateEXEOptimiseFlags=  -Od -Gm- -GR- -EHa- -Oi -fp:except-
+set SeparateEXECompilerFlags=  -MTd -nologo %SeparateEXEBuildFlags% %SeparateEXEWarningFlags% %SeparateEXEOptimiseFlags%
+
+set SeparateEXELinkerFlags= -link -incremental:no -opt:ref
+
 set GameDLLExports= -PDB:hotreload_%random%.pdb -EXPORT:GameGetSoundSamples -EXPORT:GameUpdateAndRender -EXPORT:DEBUGGameFrameEnd
 set GameDLLFlags=   -LD %LinkerShared% %GameDLLExports%
 
@@ -47,16 +54,22 @@ REM  IMPORTANT: Uncomment For Different Builds As Needed
 REM
 
 REM Simple preprocessor
-REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\simple_preprocessor.cpp %LinkerFlags%
+REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\simple_preprocessor.cpp %SeparateEXELinkerFlags%
 REM pushd ..\work\code
 REM ..\..\build\simple_preprocessor.exe > ruinenglass_generated.h
 REM popd
 
+REM Preprocessor Symbols
+cl %SeparateEXECompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\symbol_preprocessor.cpp %SeparateEXELinkerFlags%
+pushd ..\work\code
+..\..\build\symbol_preprocessor.exe > symbol_generated.h
+popd
+
 REM Simple compressor
-REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\simple_compressor.cpp %LinkerFlags%
+REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\simple_compressor.cpp %SeparateEXELinkerFlags%
 
 REM Asset file builder build
-REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\test_asset_builder.cpp %LinkerFlags%
+REM cl %CompilerFlags% -D_CRT_SECURE_NO_WARNINGS ..\work\code\test_asset_builder.cpp %SeparateEXELinkerFlags%
 
 REM
 REM  x64 Build
