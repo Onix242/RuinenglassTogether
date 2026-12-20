@@ -14,19 +14,19 @@
     pre-processed at the "prebuild step"
 
     Architecture:
-    | symbol_preprocessor.cpp |
-    Separate .exe in build
-                     |
-                     | reads
-                     v
-    | symbol_data.txt |
-    Write values prefixed with '$'
-                     |
-                     | reformatted
-                     v
-    | symbol_generated.h |
-    Use #defines, prefixed with '$'
-    Hooks into core_ruinenglass.h
+                 [symbol_preprocessor.cpp]
+                  Separate .exe in build
+                             |
+                     |---------------| reads
+                     v               v
+      [loc_symbol_data.txt]      [dev_symbol_data.txt]
+               Edit values prefixed with '$'
+                     |_______________|
+                             | reformatted
+                             v
+                    [symbol_generated.h]
+                Use #defines, prefixed with '$'
+                Hooks into core_ruinenglass.h
 
     IMPORTANT: Details:
     - Only use for strings <= 12 characters
@@ -100,6 +100,7 @@
 
     - Debugging symbols durable to hotloading
 
+    RESOURCE: Polyglot Gamedev - https://docs.google.com/spreadsheets/d/17f0dQawb-s_Fd7DHgmVvJoEGDMH_yoSd8EYigrb0zmM/htmlview#
     - Localization of specialised params within .csv file
 
     Gameplay (From Chris Green):

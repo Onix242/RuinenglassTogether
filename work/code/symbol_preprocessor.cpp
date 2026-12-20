@@ -6,298 +6,7 @@
    $Notice: $
    ======================================================================== */
 
-#include <memory.h>
-#include <stdio.h>
-#include "ruinenglass_types.h"
-
-//
-// Removed core libs and replaced with specific functions
-//
-
-struct buffer
-{
-    umm Size;
-    u8 *Data;
-};
-typedef buffer string;
-#define CONST_STRING(String) {sizeof(String) - 1, (u8 *)(String)}
-
-#define RADIX40_MAX_STRING_SIZE 12
-global string Radix40ToAscii = CONST_STRING("?0123456789_.abcdefghijklmnopqrstuvwxyz"); // 39/40
-
-// NOTE(chowie): Case-insenstive hash by default
-internal s32
-ToRadix40(u8 c)
-{
-    // NOTE(chowie): Normal order, 0-9, Special char, a-z.
-    // Below is optimised by most frequent/typeable on a keyboard.
-
-    s32 Result = 0;
-    if((c >= 'a') && (c <= 'z'))
-    {
-        Result = 1 + 11 + 1 + (c - 'a');
-    }
-    else if((c >= 'A') && (c <= 'Z')) // NOTE(chowie): Poor man's ToLower, implicit
-    {
-        Result = 1 + 11 + 1 + (c - 'A');
-    }
-    else if(( c >= '0' ) && ( c <= '9' ))
-    {
-        Result = 1 + c - '0';
-    }
-    else
-    {
-        // NOTE(chowie): Mirrors position of numbers in array, offsets 1 + 11.
-        switch(c)
-        {
-            case '(':
-            {
-                Result = 1;
-            } break;
-
-            case '!':
-            {
-                Result = 1 + 1;
-            } break;
-
-            case '[':
-            {
-                Result = 1 + 2;
-            } break;
-
-            case '{':
-            {
-                Result = 1 + 3;
-            } break;
-
-            case ',':
-            {
-                Result = 1 + 4;
-            } break;
-
-            case '%':
-            {
-                Result = 1 + 5;
-            } break;
-
-            case '}':
-            {
-                Result = 1 + 6;
-            } break;
-
-            case ']':
-            {
-                Result = 1 + 7;
-            } break;
-
-            case '?':
-            {
-                Result = 1 + 8;
-            } break;
-
-            case ')':
-            {
-                Result = 1 + 9;
-            } break;
-
-            case '_':
-            case ' ':
-            {
-                Result = 1 + 10;
-            } break;
-
-            case '.':
-            {
-                Result = 1 + 11;
-            } break;
-        };
-    }
-
-    return(Result);
-}
-
-internal u64
-ToRadix40(string String)
-{
-    Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
-
-    u64 Result = 0;
-    for(u8 *Scan = String.Data;
-        *Scan;
-        Scan++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-// COULDDO(chowie): Is prefix or infix function possible?
-internal u64
-ToRadix40(u64 Prefix, string Suffix)
-{
-    u64 Result = Prefix;
-    for(u8 *Scan = Suffix.Data;
-        *Scan;
-        Scan++)
-    {
-        Result = 40*Result + ToRadix40(*Scan);
-    }
-
-    return(Result);
-}
-
-internal b32
-IsEndOfLine(char C)
-{
-    b32 Result = ((C == '\n') ||
-                   (C == '\r'));
-
-    return(Result);
-}
-
-internal b32
-IsWhitespace(char C)
-{
-    b32 Result = ((C == ' ') ||
-                  (C == '\t') ||
-                  (C == '\v') ||
-                  (C == '\f') ||
-                  IsEndOfLine(C));
-
-    return(Result);
-}
-
-internal b32
-IsWhitespaceNoEndOfLine(char C)
-{
-    b32 Result = ((C == ' ') ||
-                  (C == '\t') ||
-                  (C == '\v') ||
-                  (C == '\f'));
-
-    return(Result);
-}
-
-
-internal b32
-IsDigit(char c)
-{
-    b32 Result = (c >= '0') && (c <= '9');
-    return(Result);
-}
-
-internal b32
-IsAlpha(char C)
-{
-    b32 Result = (((C >= 'a') && (C <= 'z')) ||
-                  ((C >= 'A') && (C <= 'Z')));
-
-    return(Result);
-}
-
-internal b32
-IsAlnum(char c)
-{
-    b32 Result = IsDigit(c) || IsAlpha(c);
-    return(Result);
-}
-
-//
-//
-//
-
-global unsigned char GlobalMemory[Megabytes(16)];
-struct linear_memory_arena
-{
-    umm Size;
-    u8 *Base;
-    umm Used;
-};
-
-internal void
-LinearInitArena(linear_memory_arena *Arena, umm Size, u8 *Base)
-{
-    Arena->Size = Size;
-    Arena->Base = Base;
-    Arena->Used = 0;
-}
-
-#define LinearPushStruct(Arena, type) (type *)LinearPushSize_(Arena, sizeof(type))
-#define LinearPushArray(Arena, Count, type) (type *)LinearPushSize_(Arena, (Count)*sizeof(type))
-inline void *
-LinearPushSize_(linear_memory_arena *Arena, umm Size)
-{
-    Assert((Arena->Used + Size) <= Arena->Size);
-
-    void *Result = Arena->Base + Arena->Used;
-    Arena->Used += Size;
-
-    return(Result);
-}
-
-internal string
-LinearPushString(linear_memory_arena *Arena, string String)
-{
-    string Result = {0};
-    Result.Data = LinearPushArray(Arena, String.Size + 1, u8);
-    Result.Size = String.Size;
-
-    memcpy(Result.Data, String.Data, String.Size);
-    Result.Data[Result.Size] = 0;
-
-    return(Result);
-}
-
-internal string *
-LinearStringCreateFromStringZ(linear_memory_arena *Arena, u8 *StringZ, umm Count)
-{
-    string *String = LinearPushStruct(Arena, string);
-    
-    String->Data = LinearPushArray(Arena, Count, u8);
-    String->Size = Count;
-
-    memcpy(String->Data, StringZ, (umm)Count);
-
-    return(String);
-}
-
-inline void
-LinearClearArena(linear_memory_arena *Arena)
-{
-    LinearInitArena(Arena, Arena->Size, Arena->Base);
-}
-
-//
-//
-//
-
-enum token_type
-{
-    Token_EndOfStream,
-
-    Token_Identifier,
-    Token_Radix40_Symbol, // '$'
-    Token_NewLine,
-};
-
-struct token
-{
-    enum32(token_type) Type;
-    string Text;
-};
-
-struct tokenizer
-{
-    u8 *At;
-};
-
-struct meta_radix40_symbol
-{
-    string Name;
-    meta_radix40_symbol *Next;
-};
-global meta_radix40_symbol *FirstRadix40Symbol;
+#include "symbol_preprocessor.h"
 
 internal char *
 ReadEntireFileZ(char *FileName)
@@ -310,7 +19,7 @@ ReadEntireFileZ(char *FileName)
         DEFER(fclose(File));
 
         fseek(File, 0, SEEK_END);
-        size_t FileSize = ftell(File);
+        umm FileSize = ftell(File);
         fseek(File, 0, SEEK_SET);
 
         Result = (char *)malloc(FileSize + 1);
@@ -322,11 +31,11 @@ ReadEntireFileZ(char *FileName)
 }
 
 static void
-EatAllWhitespaceNoEndOfLine(tokenizer *Tokenizer)
+EatAllWhitespace(tokenizer *Tokenizer)
 {
     for(;;)
     {
-        if(IsWhitespaceNoEndOfLine(Tokenizer->At[0]))
+        if(IsWhitespace(Tokenizer->At[0]))
         {
             ++Tokenizer->At;
         }
@@ -340,7 +49,7 @@ EatAllWhitespaceNoEndOfLine(tokenizer *Tokenizer)
 internal token
 GetToken(tokenizer *Tokenizer)
 {
-    EatAllWhitespaceNoEndOfLine(Tokenizer);
+    EatAllWhitespace(Tokenizer);
 
     token Token = {};
     Token.Text.Size = 1;
@@ -351,9 +60,6 @@ GetToken(tokenizer *Tokenizer)
     {
         case '\0': {Token.Type = Token_EndOfStream;} break;
         case '$':  {Token.Type = Token_Radix40_Symbol;} break;
-
-        case '\n':
-        case '\r': {Token.Type = Token_NewLine;} break;
 
         default:
         {
@@ -391,6 +97,92 @@ ParseRadix40(tokenizer *Tokenizer, linear_memory_arena *TextArena)
     FirstRadix40Symbol = Meta;
 }
 
+internal meta_radix40_symbol *
+ReverseList(meta_radix40_symbol *Head)
+{
+    meta_radix40_symbol *Prev = 0;
+    meta_radix40_symbol *Curr = Head;
+    while(Curr)
+    {
+        meta_radix40_symbol *NextTemp = Curr->Next;
+        Curr->Next = Prev;
+        Prev = Curr;
+        Curr = NextTemp;
+    }
+
+    return(Prev);
+}
+
+internal void
+ReadCSV(char *FileName)
+{
+    FILE *Out = fopen(FileName, "rb");
+    if(Out)
+    {
+        u8 BOMHeader[3] = {};
+        umm BytesRead = fread(BOMHeader, 1, 3, Out);
+
+        // NOTE: If first 3 bytes not BOM, set back to byte 0
+        Assert(BytesRead != 3 || BOMHeader[0] != 0xEF || BOMHeader[1] != 0xBB || BOMHeader[2] != 0xBF);
+    }
+}
+
+internal void
+WriteCSV(char *FileName)
+{
+    FILE *Out = fopen(FileName, "wb");
+    if(Out)
+    {
+        DEFER(fclose(Out));
+
+        u8 BOMHeader[3] = { 0xEF, 0xBB, 0xBF };
+        fwrite(BOMHeader, 1, 3, Out);
+
+        // COULDDO: Count number of cells?
+        // COULDDO: If there are more columns to fill in, you can't take len()
+        char *CSVHeader = "";
+        char *CSVEmptyRows = "";
+        forN(u32, LocIndex, Len(LocColumns) - 1) // NOTE: "Notes section is a special-case"
+        {
+            CSVHeader = d7sam_concat(CSVHeader)(LocColumns[LocIndex])(",");
+            CSVEmptyRows = d7sam_concat(CSVEmptyRows)(",");
+        }
+
+        // IMPORTANT: Language CSV must be at the top!
+        meta_radix40_symbol *Head = FirstRadix40Symbol;
+        meta_radix40_symbol *Tail = ReverseList(Head);
+        DEFER(ReverseList(Tail)); // NOTE: Reverse list
+        for(meta_radix40_symbol *Meta = Tail;
+            Meta;
+            Meta = Meta->Next)
+        {
+            if((Meta->Name.Data[3] == '_') &&
+               (Meta->Name.Data[4] == 'l') &&
+               (Meta->Name.Data[5] == '_'))
+            {
+// NOTE: E.g. cuts "set_l_en_US", 6 places to "en_US"
+#define SET_L_SIZE 6
+                char *Shortened = (char *)Skip(Meta->Name, SET_L_SIZE).Data;
+                CSVHeader = d7sam_concat(CSVHeader)(Shortened)(",");
+                CSVEmptyRows = d7sam_concat(CSVEmptyRows)(",");
+            }
+            else
+            {
+                break;
+            }
+        }
+        CSVHeader = d7sam_concat(CSVHeader)(LocColumns[Len(LocColumns) - 1])("\n");
+        fprintf(Out, CSVHeader);
+
+        for(meta_radix40_symbol *Meta = Tail;
+            Meta;
+            Meta = Meta->Next)
+        {
+            fprintf(Out, "%s%s\n", (char *)Meta->Name.Data, CSVEmptyRows);
+        }
+    }
+}
+
 int
 main(int ArgCount, char **Args)
 {
@@ -398,35 +190,51 @@ main(int ArgCount, char **Args)
     void *ArenaBase = GlobalMemory;
     LinearInitArena(&TextArena, Megabytes(64), (u8 *)ArenaBase);
 
-    char *FileName = "..\\code\\symbol_data.txt";
-    char *FileContents = ReadEntireFileZ(FileName);
+    symbol_files SymbolFileNames = {};
+    SymbolFileNames.Loc = "../loc/loc_symbol.txt";
+    SymbolFileNames.Dev = "../dev/dev_symbol.txt";
+    SymbolFileNames.Csv = "../loc/loc_generated.csv";
 
-    tokenizer Tokenizer = {};
-    Tokenizer.At = (u8 *)FileContents;
-
-    b32 Parsing = true;
-    while(Parsing)
+    forN(u32, FileIndex, Len(SymbolFileNames.E) - 1) // NOTE: Ignore generated file
     {
-        token Token = GetToken(&Tokenizer);
-        switch(Token.Type)
+        char *FileContents = ReadEntireFileZ(SymbolFileNames.E[FileIndex]);
+
+        tokenizer Tokenizer = {};
+        Tokenizer.At = (u8 *)FileContents;
+
+        b32 Parsing = true;
+        while(Parsing)
         {
-            case Token_EndOfStream:
+            token Token = GetToken(&Tokenizer);
+            switch(Token.Type)
             {
-                Parsing = false;
-            } break;
+                case Token_EndOfStream:
+                {
+                    Parsing = false;
+                } break;
 
-            case Token_Radix40_Symbol:
-            {
-                ParseRadix40(&Tokenizer, &TextArena);
-            } break;
+                case Token_Radix40_Symbol:
+                {
+                    ParseRadix40(&Tokenizer, &TextArena);
+                } break;
 
-            default:
-            {
+                default:
+                {
+                }
             }
+        }
+
+        // NOTE: Loc file to .csv
+        if(FileIndex == 0)
+        {
+            WriteCSV(SymbolFileNames.Csv);
         }
     }
 
-    for(meta_radix40_symbol *Meta = FirstRadix40Symbol;
+    meta_radix40_symbol *Head = FirstRadix40Symbol;
+    meta_radix40_symbol *Tail = ReverseList(Head);
+    DEFER(ReverseList(Tail)); // NOTE: Reverse list
+    for(meta_radix40_symbol *Meta = Tail;
         Meta;
         Meta = Meta->Next)
     {
