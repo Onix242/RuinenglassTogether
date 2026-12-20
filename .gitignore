@@ -1,7 +1,13 @@
 *.exe
+*.bmp
+*.png
+*.wav
+*.hha
+*.out
 *~
 *.lnk
 \#*\#
 build
 work/data
 work/misc
+work/art

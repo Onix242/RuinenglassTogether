@@ -507,7 +507,7 @@ FuzzyMatch(u32 *HistogramA, u32 *HistogramB)
 
 internal u32
 ClearLeftMostSet(u32 Value)
-{
+ {
     Assert(Value != 0);
     return(Value & (Value - 1));
 }
