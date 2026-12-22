@@ -1,0 +1,19 @@
+=== $map_chapel1a $map_bridge1a
+::: $top_culprit -> $top_religion <-> $top_statue // NOTE: Non-realistic
+
+| $npc_crowd1n
+
+-->
+-- Did you hear? It's the infamous thief, again...
+-%- Yeah, I've been following the news.
+-%- Not this again? $img_guard1a
+
+-->
+-- So the guild have been justifying their crimes with religion
+-- Didn't the other guild use that same reason!?
+
+-->
+-- I remember this statue, beautiful.
+
+// NOTE: _generated.txt would change to be $211226...
+// TODO: "Belief function" passed by the world state that sets of the chain of commands!

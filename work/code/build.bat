@@ -30,8 +30,10 @@ set SeparateEXEBuildFlags=     -DBUILD_INTERNAL=1 -DBUILD_SLOW=1 -DBUILD_WIN32=1
 set SeparateEXEWarningFlags=   -WX -W4 -wd4201 -wd4100 -wd4189 -wd4505 -wd4127 -wd4477
 set SeparateEXEOptimiseFlags=  -Od -Gm- -GR- -EHa- -Oi -fp:except-
 set SeparateEXEDebugFlags=     -Zo -FC -Z7 -Fm
-REM NOTE: Remove SeparateEXEDebugFlags after working on the file to save compile times
-set SeparateEXECompilerFlags=  -MTd -nologo %SeparateEXEBuildFlags% %SeparateEXEWarningFlags% %SeparateEXEOptimiseFlags% %SeparateEXEDebugFlags%
+set SeparateEXECompilerFlags=  -MTd -nologo %SeparateEXEBuildFlags% %SeparateEXEWarningFlags% %SeparateEXEOptimiseFlags%
+REM %SeparateEXEDebugFlags%
+REM NOTE: Remove SeparateEXEDebugFlags or the symbol preprocessor
+REM build after working on the file to save compile times
 
 set SeparateEXELinkerFlags= -link -incremental:no -opt:ref
 

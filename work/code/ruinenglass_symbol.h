@@ -134,7 +134,7 @@
       MA_NAME, "Forest", MA_IS_LAND, 1, MA_IS_FOREST, 1, MA_ABILITY_LIST, 
       { { MA_ABILITYDESCR ,"Add {G}", MA_COST, "T", MA_ACTION, 
       { MA_ACTION_FN, AddMana, MA_ADD_GREEN_AMOUNT, 1 } } } ...
-  
+
     Graphics/Shader (From Chris Green):
     - "I implemented a completely different symbol system in a game
        engine at Valve where it was used for several things. One

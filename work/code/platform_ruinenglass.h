@@ -283,6 +283,8 @@ typedef PLATFORM_DEALLOCATE_MEMORY(platform_deallocate_memory);
 typedef void platform_add_entry(platform_work_queue *Queue, platform_work_queue_callback *Callback, void *Data);
 typedef void platform_complete_all_work(platform_work_queue *Queue);
 
+typedef u32 platform_get_preferred_languages(char *Out, u32 Size);
+
 struct platform_texture_op_queue
 {
     ticket_mutex Mutex;
@@ -311,6 +313,8 @@ typedef struct platform_api
     platform_open_next_file *OpenNextFile;
     platform_read_data_from_file *ReadDataFromFile;
     platform_file_error *FileError;
+
+    platform_get_preferred_languages *GetPreferredLanguages;
 
     platform_allocate_memory *AllocateMemory;
     platform_deallocate_memory *DeallocateMemory;

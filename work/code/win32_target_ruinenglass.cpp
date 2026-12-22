@@ -43,7 +43,6 @@ debug_table *GlobalDebugTable = &GlobalDebugTable_;
 #define NODEFERWINDOWPOS
 #define NOSERVICE
 #define NOMCX
-#define NONLS
 
 #include <windows.h>
 #include <xinput.h>
@@ -406,11 +405,13 @@ Win32MainWindowCallback(HWND   Window,
         case WM_KILLFOCUS:
         {
             ClipCursor(0);
+            // SetCursor(0);
             GlobalFPSCursorLock = false;
         } break;
 
         case WM_SETFOCUS:
         {
+            // SetCursor(1);
             GlobalFPSCursorLock = true;
         } break;
 
@@ -515,6 +516,36 @@ Win32DisplayBufferInWindow(game_render_commands *Commands,
     EndTemporaryMemory(TempMem);
 }
 
+// NOTE: Writes a double-null-terminated list of language tags (e.g. "en-US\0fr-FR\0\0")
+internal u32
+Win32GetPreferredLanguages(char *Out, u32 Size)
+{
+    w16 LangData[512];
+    ULONG LangCount = 0;
+    ULONG LangDataSize = Len(LangData); // NOTE: Cannot pass down length directly because of GetUserPreferredUILanguages
+
+    if(FAILED(GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &LangCount, LangData, &LangDataSize)))
+    {
+        // NOTE: Fails if user has ~50+ languages installed
+        Assert(!"Error");
+    }
+
+    ULONG CopyCount = (LangDataSize < (ULONG)Size) ? LangDataSize : ((ULONG)Size - 2); // NOTE: Leave room for final '\0\0'
+    forN(ULONG, i, CopyCount)
+    {
+        Out[i] = (char)LangData[i];
+    }
+
+    // NOTE: Guarantees double-null termination even if truncated
+    if(LangDataSize > (ULONG)Size)
+    {
+        Out[CopyCount] = '\0';
+        Out[CopyCount + 1] = '\0';
+    }
+
+    return((u32)LangCount);
+}
+
 int WINAPI
 wWinMain(HINSTANCE Instance,
          HINSTANCE PrevInstance,
@@ -556,8 +587,6 @@ wWinMain(HINSTANCE Instance,
     Win32LoadWASAPI(&SoundFunc);
     Win32LoadXInput();
 
-//    GlobalWindowedModeCursorLock = true;
-
     WNDCLASSA WindowClass = {};
     WindowClass.style = CS_HREDRAW|CS_VREDRAW|CS_OWNDC;
     WindowClass.lpfnWndProc = Win32MainWindowCallback;
@@ -575,7 +604,6 @@ wWinMain(HINSTANCE Instance,
                                   0, 0, Instance, 0);
 
     if(!Window) { Assert(!"Error"); }
-
 
     ToggleFullscreen(Window);
     HDC OpenGLDC = GetDC(Window);
@@ -644,6 +672,7 @@ wWinMain(HINSTANCE Instance,
 
     GameMemory.PlatformAPI.AllocateMemory = Win32AllocateMemory;
     GameMemory.PlatformAPI.DeallocateMemory = Win32DeallocateMemory;
+    GameMemory.PlatformAPI.GetPreferredLanguages = Win32GetPreferredLanguages;
 
 #if BUILD_INTERNAL
     GameMemory.DebugTable = GlobalDebugTable;
@@ -1159,9 +1188,6 @@ wWinMain(HINSTANCE Instance,
         FRAME_MARKER(MeasuredSecondsPerFrame);
         LastCounter = EndCounter;
     }
-    
-    
-    
 
     return(0);
 }

@@ -16,6 +16,46 @@ typedef buffer string;
 #define CONST_STRING(String) {sizeof(String) - 1, (u8 *)(String)}
 
 //
+// Cstring conversions
+//
+
+internal umm
+LenZ(char *String)
+{
+    umm At = 0;
+    if(String)
+    {
+        while(*String++)
+        {
+            ++At;
+        }
+    }
+
+    return(At);
+}
+
+internal string
+BundleString(char *Z, umm Size)
+{
+    string Result = {Size, (u8 *)Z};
+    return(Result);
+}
+
+internal string
+BundleString(u8 *String, umm Size)
+{
+    string Result = {Size, String};
+    return(Result);
+}
+
+internal string
+WrapZ(char *Z)
+{
+    string Result = {LenZ(Z), (u8 *)Z};
+    return(Result);
+}
+
+//
 // Char Filters
 //
 
@@ -261,46 +301,6 @@ IsAllDigits(char* String, umm Size)
         }
     }
 
-    return(Result);
-}
-
-//
-// Cstring conversions
-//
-
-internal umm
-LenZ(char *String)
-{
-    umm At = 0;
-    if(String)
-    {
-        while(*String++)
-        {
-            ++At;
-        }
-    }
-
-    return(At);
-}
-
-internal string
-BundleString(char *Z, umm Size)
-{
-    string Result = {Size, (u8 *)Z};
-    return(Result);
-}
-
-internal string
-BundleString(u8 *String, umm Size)
-{
-    string Result = {Size, String};
-    return(Result);
-}
-
-internal string
-WrapZ(char *Z)
-{
-    string Result = {LenZ(Z), (u8 *)Z};
     return(Result);
 }
 

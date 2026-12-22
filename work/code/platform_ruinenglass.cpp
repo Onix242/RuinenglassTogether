@@ -21,6 +21,43 @@ debug_table *GlobalDebugTable;
 game_memory *DebugGlobalMemory;
 #endif
 
+// TODO: Extract a double-null-terminated list of language
+// tags (e.g. "en-US\0fr-FR\0\0"). Use At (e.g., "en-US", then
+// "fr-FR")
+//    while(*At != '\0')
+//    {
+//    }
+internal void
+DefaultLangToText(char *Buffer, char *End)
+{
+    char *tags[8];
+    u32 tagCount = 0;
+
+    char *current = Buffer;
+    while(*current != '\0')
+    {
+        tags[tagCount++] = current; // Save pointer to the start of this tag
+
+        while(*current != '\0')
+        {
+            ++current;
+        }
+        ++current;
+    }
+
+    for(char *Current = Buffer;
+        *Current != '\0';
+        Current += LenZ(Current) + 1)
+    {
+        if(StringsAreEqual(Current, "en-US"))
+        {
+            break;
+        }
+    }
+
+//    Buffer = d7sam_concat("set_l_")(Extracted);
+}
+
 extern "C"
 GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
 {
@@ -85,6 +122,19 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     }
 
     temporary_memory RenderMemory = BeginTemporaryMemory(&TranState->TranArena);
+
+    //
+    // Load loc .csv file
+    //
+
+    // TODO: Load csv at startup and when changing language in
+    // settings into a hash table
+    // TODO: GetKeyboardLayout()
+
+    char DefaultLang[512];
+    u32 LangCount = Platform.GetPreferredLanguages(DefaultLang, sizeof(DefaultLang));
+
+    DefaultLangToText(DefaultLang, DefaultLang + sizeof(DefaultLang));
 
     //
     // Render
