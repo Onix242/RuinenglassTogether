@@ -190,6 +190,17 @@ main(int ArgCount, char **Args)
     void *ArenaBase = GlobalMemory;
     LinearInitArena(&TextArena, Megabytes(64), (u8 *)ArenaBase);
 
+    // NOTE: Will have problems in like 100 years, but would be a
+    // remaster or something. Recompile script again.
+    // Need to compare file + date!
+    SYSTEMTIME Stamp;
+    GetSystemTime(&Stamp);
+
+    char *Year = (char *)Skip(WrapZ(d7sam_concat(Stamp.wYear)), 2).Data;
+    char *Calendar = d7sam_concat(Stamp.wDay)(Stamp.wMonth)(Year)(Stamp.wHour)(Stamp.wMinute)(Stamp.wSecond);
+    printf("#define $%s %llu\n",
+           Calendar, ToRadix40(WrapZ(Calendar)));
+
     symbol_files SymbolFileNames = {};
     SymbolFileNames.Loc = "../loc/loc_symbol.txt";
     SymbolFileNames.Dev = "../dev/dev_symbol.txt";

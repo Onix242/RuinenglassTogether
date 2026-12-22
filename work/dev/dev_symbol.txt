@@ -19,3 +19,20 @@ $plat_ps
 $loc_todo
 $loc_coulddo
 
+$img_guard1a
+
+$ost_runaway
+$bgm_chapel1a
+$wx_rain1a
+
+$dlg_guard1a
+$bark_guard1a
+$bark_torch1a
+$bark_bird1a
+
+$move_walk1a
+$aabb_bump1a
+
+$anm_bird1a
+
+$ui_conf1a

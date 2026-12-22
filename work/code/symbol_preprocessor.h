@@ -352,12 +352,28 @@ struct symbol_files
 //
 //
 
-internal u32
-RoundF32ToU32(f32 F32)
+typedef struct _SYSTEMTIME
 {
-    u32 Result = (u32)_mm_cvtss_si32(_mm_set_ss(F32));
-    return(Result);
+    u16 wYear;
+    u16 wMonth;
+    u16 wDayOfWeek;
+    u16 wDay;
+    u16 wHour;
+    u16 wMinute;
+    u16 wSecond;
+    u16 wMilliseconds;
+} SYSTEMTIME;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+__declspec(dllimport) void __stdcall GetSystemTime(SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) void __stdcall GetLocalTime(SYSTEMTIME *lpSystemTime);
+
+#ifdef __cplusplus
 }
+#endif
 
 internal umm
 LenZ(char *String)
@@ -372,6 +388,20 @@ LenZ(char *String)
     }
 
     return(At);
+}
+
+internal string
+WrapZ(char *Z)
+{
+    string Result = {LenZ(Z), (u8 *)Z};
+    return(Result);
+}
+
+internal u32
+RoundF32ToU32(f32 F32)
+{
+    u32 Result = (u32)_mm_cvtss_si32(_mm_set_ss(F32));
+    return(Result);
 }
 
 // NOTE(chowie): Log10 should really start from 0
