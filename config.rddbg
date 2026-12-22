@@ -1,0 +1,23 @@
+// raddbg 0.9.30 project file
+
+recent_file: path: "work/code/win32_ruinenglass.cpp"
+recent_file: path: "work/code/ruinenglass_platform.h"
+recent_file: path: "work/code/core_ruinenglass.cpp"
+recent_file: path: "work/code/ruinenglass_types.h"
+recent_file: path: "work/code/ruinenglass_renderer.h"
+recent_file: path: "work/code/ruinenglass_renderer.cpp"
+recent_file: path: "work/code/ruinenglass_opengl.cpp"
+recent_file: path: "work/code/build.bat"
+recent_file: path: "work/misc/project.rddbg"
+target:
+{
+  executable: "build/FairChanceFairDetective.exe"
+  working_directory: "work/data"
+  enabled: 1
+  debug_subprocesses: 1
+}
+breakpoint:
+{
+  source_location: "../Work/work/code/win32_ruinenglass.cpp:1583:1"
+  hit_count: 0
+}

@@ -148,6 +148,7 @@ struct win32_sound_output
     s32 BytesPerSample;
     DWORD SecondaryBufferSize;
     u32 LatencySampleCount;
+    s32 FramesOfAudioLatency;
     // COULDDO: BytesPerSecond field would make for easier computation
     // COULDDO: Should RunningSampleIndex be in bytes?
 };
