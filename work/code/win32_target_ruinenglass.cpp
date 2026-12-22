@@ -52,6 +52,7 @@ debug_table *GlobalDebugTable = &GlobalDebugTable_;
 #include <audioclient.h>
 global IAudioClient *GlobalSoundClient;
 global IAudioRenderClient *GlobalSoundRenderClient;
+WAVEFORMATEX *mixFormat;
 
 global s64 GlobalPerfCountFrequency;
 global b32 GlobalVulkanRenderer;
@@ -565,616 +566,602 @@ wWinMain(HINSTANCE Instance,
     WindowClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     // WindowClass.hIcon;
     WindowClass.lpszClassName = "WindowClass";
-    if(RegisterClassA(&WindowClass))
+
+    if(!RegisterClassA(&WindowClass)) { Assert(!"Error"); }
+
+    HWND Window = CreateWindowExA(0, // WS_EX_TOPMOST|WS_EX_LAYERED (Passing this flag -> framerate lags),
+                                  WindowClass.lpszClassName, "Fair Chance, Fair Detective", WS_OVERLAPPEDWINDOW,
+                                  CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                                  0, 0, Instance, 0);
+
+    if(!Window) { Assert(!"Error"); }
+
+
+    ToggleFullscreen(Window);
+    HDC OpenGLDC = GetDC(Window);
+    HGLRC OpenGLRC = Win32InitOpenGL(OpenGLDC);
+    // NOTE(chowie): ReleaseDC(Window, GlobalDC); would be
+    // after the creation of the low priority queue. However,
+    // there's a chance that the DC gets released before
+    // creating the context. Thus, passing CS_OWNDC is better!
+
+    s32 MonitorRefreshHz = GetWindowRefreshHz(Window);
+    HDC RefreshDC = GetDC(Window);
+    s32 Win32RefreshRate = GetDeviceCaps(RefreshDC, VREFRESH);
+    ReleaseDC(Window, RefreshDC);
+    if(Win32RefreshRate > 1)
     {
-        HWND Window = CreateWindowExA(0, // WS_EX_TOPMOST|WS_EX_LAYERED (Passing this flag -> framerate lags),
-                                      WindowClass.lpszClassName, "Fair Chance, Fair Detective", WS_OVERLAPPEDWINDOW,
-                                      CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-                                      0, 0, Instance, 0);
-        if(Window)
-        {
-            ToggleFullscreen(Window);
-            HDC OpenGLDC = GetDC(Window);
-            HGLRC OpenGLRC = Win32InitOpenGL(OpenGLDC);
-            // NOTE(chowie): ReleaseDC(Window, GlobalDC); would be
-            // after the creation of the low priority queue. However,
-            // there's a chance that the DC gets released before
-            // creating the context. Thus, passing CS_OWNDC is better!
+        MonitorRefreshHz = Win32RefreshRate;
+    }
+    f32 GameUpdateHz = (f32)(MonitorRefreshHz);
 
-            s32 MonitorRefreshHz = GetWindowRefreshHz(Window);
-            HDC RefreshDC = GetDC(Window);
-            s32 Win32RefreshRate = GetDeviceCaps(RefreshDC, VREFRESH);
-            ReleaseDC(Window, RefreshDC);
-            if(Win32RefreshRate > 1)
-            {
-                MonitorRefreshHz = Win32RefreshRate;
-            }
-            f32 GameUpdateHz = (f32)(MonitorRefreshHz);
+    //
+    // Memory Defines
+    //
 
-            //
-            // Memory Defines
-            //
+    win32_thread_startup HighPriStartups[6] = {};
+    platform_work_queue HighPriorityQueue = {};
+    Win32MakeQueue(&HighPriorityQueue, Len(HighPriStartups), HighPriStartups);
 
-            win32_thread_startup HighPriStartups[6] = {};
-            platform_work_queue HighPriorityQueue = {};
-            Win32MakeQueue(&HighPriorityQueue, Len(HighPriStartups), HighPriStartups);
+    win32_thread_startup LowPriStartups[2] = {};
+    platform_work_queue LowPriorityQueue = {};
+    Win32MakeQueue(&LowPriorityQueue, Len(LowPriStartups), LowPriStartups);
 
-            win32_thread_startup LowPriStartups[2] = {};
-            platform_work_queue LowPriorityQueue = {};
-            Win32MakeQueue(&LowPriorityQueue, Len(LowPriStartups), LowPriStartups);
+    // TODO: Decide on what push buffer size is!
+    u32 PushBufferSize = Megabytes(64);
+    platform_memory_block *PushBufferBlock = Win32AllocateMemory(PushBufferSize, PlatformMemory_NotRestored);
+    u8 *PushBuffer = PushBufferBlock->Base;
 
-            // TODO: Decide on what push buffer size is!
-            u32 PushBufferSize = Megabytes(64);
-            platform_memory_block *PushBufferBlock = Win32AllocateMemory(PushBufferSize, PlatformMemory_NotRestored);
-            u8 *PushBuffer = PushBufferBlock->Base;
+    u32 MaxVertexCount = U16Max;
+    platform_memory_block *VertexArrayBlock = Win32AllocateMemory(MaxVertexCount*sizeof(textured_vertex), PlatformMemory_NotRestored);
+    textured_vertex *VertexArray = (textured_vertex *)VertexArrayBlock->Base;
 
-            u32 MaxVertexCount = U16Max;
-            platform_memory_block *VertexArrayBlock = Win32AllocateMemory(MaxVertexCount*sizeof(textured_vertex), PlatformMemory_NotRestored);
-            textured_vertex *VertexArray = (textured_vertex *)VertexArrayBlock->Base;
+    platform_memory_block *BitmapArrayBlock = Win32AllocateMemory(MaxVertexCount*sizeof(loaded_bitmap *), PlatformMemory_NotRestored);
+    loaded_bitmap **BitmapArray = (loaded_bitmap **)BitmapArrayBlock->Base;
 
-            platform_memory_block *BitmapArrayBlock = Win32AllocateMemory(MaxVertexCount*sizeof(loaded_bitmap *), PlatformMemory_NotRestored);
-            loaded_bitmap **BitmapArray = (loaded_bitmap **)BitmapArrayBlock->Base;
+    win32_sound_output SoundOutput = {};
+    Win32InitWASAPI(SoundTable, &SoundOutput, GameUpdateHz);
 
-            s32 FramesOfAudioLatency = 1;
-            win32_sound_output SoundOutput = {};
-            SoundOutput.SamplesPerSecond = 48000; // TODO(chowie): Set to 60 seconds?
-            SoundOutput.BytesPerSample = sizeof(s16)*2;
-            SoundOutput.SecondaryBufferSize = SoundOutput.SamplesPerSecond*SoundOutput.BytesPerSample;
-            SoundOutput.LatencySampleCount = FramesOfAudioLatency*(u32)(SoundOutput.SamplesPerSecond / GameUpdateHz); // NOTE(chowie): Number of samples that can be played without updating with new info
-            Win32InitWASAPI(SoundTable, SoundOutput.SamplesPerSecond, SoundOutput.SecondaryBufferSize);
+    // TODO: Make a separate own memory arena
+    s16 *Samples = (s16 *)VirtualAlloc(0, SoundOutput.SecondaryBufferSize, // TODO(chowie): Roll "Samples + Audio" & Offset initial samples
+                                        MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
 
-            // TODO: Make a separate own memory arena
-            s16 *Samples = (s16 *)VirtualAlloc(0, SoundOutput.SecondaryBufferSize, // TODO(chowie): Roll "Samples + Audio" & Offset initial samples
-                                               MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
+    //
+    // Platform API Defines
+    //
 
-            //
-            // Platform API Defines
-            //
+    game_memory GameMemory = {};
+    GameMemory.HighPriorityQueue = &HighPriorityQueue;
+    GameMemory.LowPriorityQueue = &LowPriorityQueue;
+    GameMemory.PlatformAPI.AddEntry = Win32AddEntry;
+    GameMemory.PlatformAPI.CompleteAllWork = Win32CompleteAllWork;
 
-            game_memory GameMemory = {};
-            GameMemory.HighPriorityQueue = &HighPriorityQueue;
-            GameMemory.LowPriorityQueue = &LowPriorityQueue;
-            GameMemory.PlatformAPI.AddEntry = Win32AddEntry;
-            GameMemory.PlatformAPI.CompleteAllWork = Win32CompleteAllWork;
+    GameMemory.PlatformAPI.GetAllFilesOfTypeBegin = Win32GetAllFilesOfTypeBegin;
+    GameMemory.PlatformAPI.GetAllFilesOfTypeEnd = Win32GetAllFilesOfTypeEnd;
+    GameMemory.PlatformAPI.OpenNextFile = Win32OpenNextFile;
+    GameMemory.PlatformAPI.ReadDataFromFile = Win32ReadDataFromFile;
+    GameMemory.PlatformAPI.FileError = Win32FileError;
 
-            GameMemory.PlatformAPI.GetAllFilesOfTypeBegin = Win32GetAllFilesOfTypeBegin;
-            GameMemory.PlatformAPI.GetAllFilesOfTypeEnd = Win32GetAllFilesOfTypeEnd;
-            GameMemory.PlatformAPI.OpenNextFile = Win32OpenNextFile;
-            GameMemory.PlatformAPI.ReadDataFromFile = Win32ReadDataFromFile;
-            GameMemory.PlatformAPI.FileError = Win32FileError;
-
-            GameMemory.PlatformAPI.AllocateMemory = Win32AllocateMemory;
-            GameMemory.PlatformAPI.DeallocateMemory = Win32DeallocateMemory;
+    GameMemory.PlatformAPI.AllocateMemory = Win32AllocateMemory;
+    GameMemory.PlatformAPI.DeallocateMemory = Win32DeallocateMemory;
 
 #if BUILD_INTERNAL
-            GameMemory.DebugTable = GlobalDebugTable;
-            GameMemory.PlatformAPI.DEBUGGetMemoryStats = Win32GetMemoryStats;
+    GameMemory.DebugTable = GlobalDebugTable;
+    GameMemory.PlatformAPI.DEBUGGetMemoryStats = Win32GetMemoryStats;
 #endif
 
-            Platform = GameMemory.PlatformAPI; // NOTE: Moves code back-and-forth between the renderer, can still be called via platform!
+    Platform = GameMemory.PlatformAPI; // NOTE: Moves code back-and-forth between the renderer, can still be called via platform!
 
-            //
-            //
-            //
+    //
+    //
+    //
 
-            u32 TextureOpCount = 1024;
-            platform_texture_op_queue *TextureOpQueue = &GameMemory.TextureOpQueue;
-            TextureOpQueue->FirstFree = (texture_op *)VirtualAlloc(0, sizeof(texture_op)*TextureOpCount,
-                                                                   MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
-            forN(u32, TextureOpIndex, TextureOpCount - 1)
+    u32 TextureOpCount = 1024;
+    platform_texture_op_queue *TextureOpQueue = &GameMemory.TextureOpQueue;
+    TextureOpQueue->FirstFree = (texture_op *)VirtualAlloc(0, sizeof(texture_op)*TextureOpCount,
+                                                            MEM_RESERVE|MEM_COMMIT, PAGE_READWRITE);
+    forN(u32, TextureOpIndex, TextureOpCount - 1)
+    {
+        texture_op *Op = TextureOpQueue->FirstFree + TextureOpIndex;
+        Op->Next = TextureOpQueue->FirstFree + TextureOpIndex + 1;
+    }
+
+    memory_arena FrameArena = {};
+
+    if(!Samples) { Assert(!"Error"); }
+
+    LARGE_INTEGER LastCounter = Win32GetWallClock();
+    LARGE_INTEGER FlipWallClock = Win32GetWallClock();
+
+    // TODO: This transforms the game into one where you
+    // have to plug the controller at startup. Not ideal!
+    // Monitor XBoxControllers for being plugged in after
+    // the fact! Repoll and change, but for now assume
+    // they all present from the beginning!
+    b32 XBoxControllerPresent[XUSER_MAX_COUNT] = {};
+    forN(u32, ControllerIndex, XUSER_MAX_COUNT)
+    {
+        XBoxControllerPresent[ControllerIndex] = true;
+    }
+
+    game_input Input[2] = {};
+    game_input *NewInput = &Input[0];
+    game_input *OldInput = &Input[1];
+
+    Win32LoadGameCode(&GameCode);
+    DEBUGSetEventRecording(GameCode.IsValid);
+
+    ShowWindow(Window, SW_SHOW);
+    u32 ExpectedFramesPerUpdate = 1;
+    f32 TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate/(f32)GameUpdateHz;
+    GlobalRunning = true;
+    while(GlobalRunning)
+    {
+        NewInput->dtForFrame = TargetSecondsPerFrame;
+
+        {
+            DEBUG_DATA_BLOCK("Platform/Controls");
+            DEBUG_B32(GlobalPause);
+            DEBUG_B32(GlobalVulkanRenderer);
+            // STUDY: We are not storing the pointers, but
+            // pushing the values -> trivial to print but not
+            // modify. We are not doing this otherwise, we
+            // could not output transient debug values. Our
+            // debug system is set up to record frames
+            // forever, snapping a pointer would mean we'd
+            // have to leave the pointer around.
+        }
+
+        //
+        //
+        //
+
+        BEGIN_BLOCK("Input Processing");
+
+        // NOTE: We can't zero everying because of the up/down state will be wrong
+        game_controller_input *OldKeyboardController = GetController(OldInput, 0);
+        game_controller_input *NewKeyboardController = GetController(NewInput, 0);
+        *NewKeyboardController = {};
+        NewKeyboardController->IsConnected = true;
+
+        foreach(u32, ButtonIndex, NewKeyboardController->E)
+        {
+            NewKeyboardController->E[ButtonIndex].EndedDown =
+                OldKeyboardController->E[ButtonIndex].EndedDown;
+        }
+
+        {
+            TIMED_BLOCK("Win32 Message Processing");
+            GlobalMouseWheelZ = 0; // NOTE: Must be above ProcessPendingMessages to clear
+            Win32ProcessPendingMessages(State, NewKeyboardController);
+        }
+
+        game_render_commands RenderCommands = {};
+        RenderCommands.Dim = V2S(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)); // NOTE(chowie): Default non-fullscreen WinDim
+        RenderCommands.MaxPushBufferSize = PushBufferSize;
+        RenderCommands.PushBufferBase = PushBuffer;
+        RenderCommands.PushBufferDataAt = PushBuffer;
+        RenderCommands.MaxVertexCount = MaxVertexCount;
+        RenderCommands.VertexArray = VertexArray;
+        RenderCommands.QuadBitmaps = BitmapArray;
+        RenderCommands.WhiteBitmap = &OpenGL.WhiteBitmap;
+
+        v2s WinDim = Win32GetWinDim(Window);
+        rect2i DrawRegion = AspectRatioFit(RenderCommands.Dim, WinDim);
+        if(!GlobalPause)
+        {
             {
-                texture_op *Op = TextureOpQueue->FirstFree + TextureOpIndex;
-                Op->Next = TextureOpQueue->FirstFree + TextureOpIndex + 1;
+                TIMED_BLOCK("Mouse Position");
+
+                POINT MouseP;
+                GetCursorPos(&MouseP);
+                ScreenToClient(Window, &MouseP);
+                // NOTE: Mouse is on bounds, not half-coordinates, in pixels
+                v2 MouseXY = V2((f32)MouseP.x, (f32)((WinDim.Height - 1) - MouseP.y));
+                v2 MouseUV = V2(Clamp01MapToRange((f32)DrawRegion.Min.x, MouseXY.x, (f32)DrawRegion.Max.x),
+                                Clamp01MapToRange((f32)DrawRegion.Min.y, MouseXY.y, (f32)DrawRegion.Max.y));
+
+                NewInput->Mouse =
+                {
+                    (f32)RenderCommands.Dim.Width*MouseUV.x,
+                    (f32)RenderCommands.Dim.Height*MouseUV.y,
+                    (f32)Global_Simulation_InvertedZoom*GlobalMouseWheelZ,
+                };
+
+                NewInput->ShiftDown = (GetKeyState(VK_SHIFT) & BitSet(15));
+                NewInput->AltDown = (GetKeyState(VK_MENU) & BitSet(15));
+                NewInput->ControlDown = (GetKeyState(VK_CONTROL) & BitSet(15));
             }
 
-            memory_arena FrameArena = {};
-
-            if(Samples)
             {
-                LARGE_INTEGER LastCounter = Win32GetWallClock();
-                LARGE_INTEGER FlipWallClock = Win32GetWallClock();
+                TIMED_BLOCK("Keyboard Processing");
 
-                // TODO: This transforms the game into one where you
-                // have to plug the controller at startup. Not ideal!
-                // Monitor XBoxControllers for being plugged in after
-                // the fact! Repoll and change, but for now assume
-                // they all present from the beginning!
-                b32 XBoxControllerPresent[XUSER_MAX_COUNT] = {};
-                forN(u32, ControllerIndex, XUSER_MAX_COUNT)
+                DWORD WinButtonID[PlatformMouseButton_Count]
                 {
-                    XBoxControllerPresent[ControllerIndex] = true;
+                    VK_LBUTTON,
+                    VK_MBUTTON,
+                    VK_RBUTTON,
+                    VK_XBUTTON1,
+                    VK_XBUTTON2,
+                };
+
+                forN(u32, ButtonIndex, PlatformMouseButton_Count)
+                {
+                    NewInput->MouseButtons[ButtonIndex] = OldInput->MouseButtons[ButtonIndex];
+                    NewInput->MouseButtons[ButtonIndex].HalfTransitionCount = 0;
+                    Win32ProcessKeyboardMessage(&NewInput->MouseButtons[ButtonIndex],
+                                                GetKeyState(WinButtonID[ButtonIndex]) & BitSet(15));
+                }
+            }
+
+            {
+                TIMED_BLOCK("XBox Controllers");
+
+                // IMPORTANT: Currently you have to plug
+                // the controller first before starting
+                // the game. Change this to at any time?
+                // TODO: Need to not poll disconnected controllers to avoid
+                // xinput framerate hit on older libraries
+                // TODO: Should we poll this more frequently?
+                DWORD MaxControllerCount = XUSER_MAX_COUNT;
+                if(MaxControllerCount > (Len(NewInput->Controllers) -1))
+                {
+                    MaxControllerCount = (Len(NewInput->Controllers) -1);
                 }
 
-                game_input Input[2] = {};
-                game_input *NewInput = &Input[0];
-                game_input *OldInput = &Input[1];
+                forN(DWORD, ControllerIndex, MaxControllerCount)
+                {
+                    DWORD OurControllerIndex = ControllerIndex + 1;
+                    game_controller_input *OldController = GetController(OldInput, OurControllerIndex);
+                    game_controller_input *NewController = GetController(NewInput, OurControllerIndex);
 
+                    XINPUT_STATE ControllerState;
+                    if(XBoxControllerPresent[ControllerIndex] &&
+                        XInputGetState(ControllerIndex, &ControllerState) == ERROR_SUCCESS)
+                    {
+                        NewController->IsConnected = true;
+                        NewController->IsAnalog = OldController->IsAnalog;
+
+                        // COULDDO: See if ControllerState.dwPacketNumber increments too rapidly
+                        XINPUT_GAMEPAD *Pad = &ControllerState.Gamepad;
+
+                        // COULDDO: This is a square deadzone, check XInput to verify
+                        // that the deadzone is "round".
+                        NewController->LStickAverage.x = Win32ProcessStickValue(
+                            Pad->sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+                        NewController->LStickAverage.y = Win32ProcessStickValue(
+                            Pad->sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+                        NewController->RStickAverage.x = Win32ProcessStickValue(
+                            Pad->sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+                        NewController->RStickAverage.y = Win32ProcessStickValue(
+                            Pad->sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+
+                        NewController->LTriggerAverage = Win32ProcessTriggerValue(
+                            Pad->bLeftTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
+                        NewController->RTriggerAverage = Win32ProcessTriggerValue(
+                            Pad->bRightTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
+
+                        if(Global_Simulation_ControllerRumble)
+                        {
+                            if(NewController->IsRumble)
+                            {
+                                Win32SetControllerRumble();
+                            }
+                        }
+
+                        if((NewController->LStickAverage.x != 0.0f) ||
+                            (NewController->LStickAverage.y != 0.0f) ||
+                            (NewController->RStickAverage.x != 0.0f) ||
+                            (NewController->RStickAverage.y != 0.0f))
+                        {
+                            NewController->IsAnalog = true;
+                        }
+
+                        if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_UP)
+                        {
+                            NewController->LStickAverage.y = 1.0f;
+                            NewController->IsAnalog = false;
+                        }
+
+                        if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_DOWN)
+                        {
+                            NewController->LStickAverage.y = -1.0f;
+                            NewController->IsAnalog = false;
+                        }
+
+                        if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_LEFT)
+                        {
+                            NewController->LStickAverage.x = -1.0f;
+                            NewController->IsAnalog = false;
+                        }
+
+                        if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)
+                        {
+                            NewController->LStickAverage.x = 1.0f;
+                            NewController->IsAnalog = false;
+                        }
+
+                        f32 Threshold = 0.5f;
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->LStickAverage.x < -Threshold) ? 1 : 0,
+                            &OldController->MoveLeft, 1,
+                            &NewController->MoveLeft);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->LStickAverage.x > Threshold) ? 1 : 0,
+                            &OldController->MoveRight, 1,
+                            &NewController->MoveRight);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->LStickAverage.y < -Threshold) ? 1 : 0,
+                            &OldController->MoveDown, 1,
+                            &NewController->MoveDown);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->LStickAverage.y > Threshold) ? 1 : 0,
+                            &OldController->MoveUp, 1,
+                            &NewController->MoveUp);
+
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->RStickAverage.x < -Threshold) ? 1 : 0,
+                            &OldController->LookLeft, 1,
+                            &NewController->LookLeft);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->RStickAverage.x > Threshold) ? 1 : 0,
+                            &OldController->LookRight, 1,
+                            &NewController->LookRight);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->RStickAverage.y < -Threshold) ? 1 : 0,
+                            &OldController->LookDown, 1,
+                            &NewController->LookDown);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->RStickAverage.y > Threshold) ? 1 : 0,
+                            &OldController->LookUp, 1,
+                            &NewController->LookUp);
+
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->LTriggerAverage < -Threshold) ? 1 : 0,
+                            &OldController->LeftTrigger, 1,
+                            &NewController->LeftTrigger);
+                        Win32ProcessXInputDigitalButton(
+                            (NewController->RTriggerAverage > Threshold) ? 1 : 0,
+                            &OldController->RightTrigger, 1,
+                            &NewController->RightTrigger);
+
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->ActionDown, XINPUT_GAMEPAD_A,
+                                                        &NewController->ActionDown);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->ActionRight, XINPUT_GAMEPAD_B,
+                                                        &NewController->ActionRight);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->ActionLeft, XINPUT_GAMEPAD_X,
+                                                        &NewController->ActionLeft);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->ActionUp, XINPUT_GAMEPAD_Y,
+                                                        &NewController->ActionUp);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->LeftShoulder, XINPUT_GAMEPAD_LEFT_SHOULDER,
+                                                        &NewController->LeftShoulder);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->RightShoulder, XINPUT_GAMEPAD_RIGHT_SHOULDER,
+                                                        &NewController->RightShoulder);
+
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->Start, XINPUT_GAMEPAD_START,
+                                                        &NewController->Start);
+                        Win32ProcessXInputDigitalButton(Pad->wButtons,
+                                                        &OldController->Back, XINPUT_GAMEPAD_BACK,
+                                                        &NewController->Back);
+                    }
+                    else
+                    {
+                        // NOTE: The controller is not available
+                        NewController->IsConnected = false;
+                        XBoxControllerPresent[ControllerIndex] = false;
+                    }
+                }
+            }
+        }
+        END_BLOCK();
+
+        //
+        //
+        //
+
+        BEGIN_BLOCK("Game Update");
+
+        if(!GlobalPause)
+        {
+            if(State->InputRecordingIndex)
+            {
+                Win32RecordInput(State, NewInput);
+            }
+
+            if(State->InputPlayingIndex)
+            {
+                game_input Temp = *NewInput;
+                Win32PlayBackInput(State, NewInput);
+                forN(u32, MouseButtonIndex, PlatformMouseButton_Count)
+                {
+                    NewInput->MouseButtons[MouseButtonIndex] = Temp.MouseButtons[MouseButtonIndex];
+                }
+
+                NewInput->Mouse = Temp.Mouse;
+            }
+
+            if(GameTable.UpdateAndRender)
+            {
+                GameTable.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
+                if(NewInput->FPSCursorCenter)
+                {
+                    GlobalFPSCursorLock = false;
+                    GlobalShowCursor = true;
+                }
+                else
+                {
+                    GlobalFPSCursorLock = true;
+                    GlobalShowCursor = false;
+                }
+
+                if(NewInput->QuitRequested)
+                {
+                    GlobalRunning = false;
+                }
+            }
+        }
+        END_BLOCK();
+
+        //
+        //
+        //
+
+        BEGIN_BLOCK("Audio Update");
+        if(!GlobalPause)
+        {
+            // RESOURCE: https://hero.handmade.network/forums/code-discussion/t/102-day_19_-_audio_latency
+            // NOTE(chowie): Computes how much sound to write and where.
+            u32 SamplesToWrite = 0;
+            UINT32 SoundPaddingSize;
+            if(SUCCEEDED(GlobalSoundClient->GetCurrentPadding(&SoundPaddingSize)))
+            {
+                // NOTE(chowie): We want x samples (1 frames
+                // worth + latency). GetCurrentPadding returns
+                // number of samples ready and has not been
+                // read into the buffer. Thus, SamplesToWrite
+                // should be x - padding.
+                SamplesToWrite = (int)(SoundOutput.SecondaryBufferSize - SoundPaddingSize);
+                if(SamplesToWrite > SoundOutput.LatencySampleCount)
+                {
+                    SamplesToWrite = SoundOutput.LatencySampleCount;
+                }
+            }
+
+            game_sound_output_buffer SoundBuffer = {};
+            SoundBuffer.SamplesPerSecond = SoundOutput.SamplesPerSecond;
+            SoundBuffer.SampleCount = SamplesToWrite;
+            SoundBuffer.Samples = Samples;
+
+            // IMPORTANT(chowie): Without this check the
+            // lock file would fail, you would sleep on
+            // executable reload, or use a stub!
+            if(GameTable.GetSoundSamples)
+            {
+                // TODO(chowie): This seems superflous for getsound samples which takes both! But needed for fill sound buffer
+                GameTable.GetSoundSamples(&GameMemory, &SoundBuffer);
+            }
+
+            Win32FillSoundBuffer(&SoundOutput, SamplesToWrite, &SoundBuffer);
+            GlobalSoundClient->Start();
+            // NOTE(chowie): Starts buffer the first time we
+            // fill data in it, rather than filling the buffer
+            // at init. It would introduce latency (you cannot
+            // overwrite previous samples). Called after audio
+            // engine has been initially loaded.
+        }
+        END_BLOCK();
+
+        //
+        //
+        //
+
+#if BUILD_INTERNAL
+        BEGIN_BLOCK("Debug Collation");
+
+        FILETIME NewDLLWriteTime = Win32GetLastWriteTime(GameCode.Path.Game.FileName);
+        b32 ExecutableNeedsToBeReloaded =
+            (CompareFileTime(&NewDLLWriteTime, &GameCode.DLLLastWriteTime) != 0);
+
+        GameMemory.ExecutableReloaded = false;
+        if(ExecutableNeedsToBeReloaded)
+        {
+            // NOTE: Flush queues
+            Win32CompleteAllWork(&HighPriorityQueue);
+            Win32CompleteAllWork(&LowPriorityQueue);
+            DEBUGSetEventRecording(false);
+        }
+
+        if(GameTable.DEBUGFrameEnd)
+        {
+            // NOTE: Give debug system to do the final collation round
+            GameTable.DEBUGFrameEnd(&GameMemory, NewInput, &RenderCommands);
+        }
+
+        if(ExecutableNeedsToBeReloaded)
+        {
+            Win32UnloadGameCode(&GameCode);
+            for(u32 LoadTryIndex = 0;
+                !GameCode.IsValid && (LoadTryIndex < 100);
+                ++LoadTryIndex)
+            {
                 Win32LoadGameCode(&GameCode);
-                DEBUGSetEventRecording(GameCode.IsValid);
+                Sleep(100);
+            }
 
-                ShowWindow(Window, SW_SHOW);
-                u32 ExpectedFramesPerUpdate = 1;
-                f32 TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate/(f32)GameUpdateHz;
-                GlobalRunning = true;
-                while(GlobalRunning)
-                {
-                    NewInput->dtForFrame = TargetSecondsPerFrame;
+            // NOTE: Leaves it unlocked in between two lines.
+            // Because DLL is not being reloaded again, is locked
+            // while it is being used.
+            GameMemory.ExecutableReloaded = true;
+            DEBUGSetEventRecording(GameCode.IsValid);
+        }
 
-                    {
-                        DEBUG_DATA_BLOCK("Platform/Controls");
-                        DEBUG_B32(GlobalPause);
-                        DEBUG_B32(GlobalVulkanRenderer);
-                        // STUDY: We are not storing the pointers, but
-                        // pushing the values -> trivial to print but not
-                        // modify. We are not doing this otherwise, we
-                        // could not output transient debug values. Our
-                        // debug system is set up to record frames
-                        // forever, snapping a pointer would mean we'd
-                        // have to leave the pointer around.
-                    }
-
-                    //
-                    //
-                    //
-
-                    BEGIN_BLOCK("Input Processing");
-
-                    // NOTE: We can't zero everying because of the up/down state will be wrong
-                    game_controller_input *OldKeyboardController = GetController(OldInput, 0);
-                    game_controller_input *NewKeyboardController = GetController(NewInput, 0);
-                    *NewKeyboardController = {};
-                    NewKeyboardController->IsConnected = true;
-
-                    foreach(u32, ButtonIndex, NewKeyboardController->E)
-                    {
-                        NewKeyboardController->E[ButtonIndex].EndedDown =
-                            OldKeyboardController->E[ButtonIndex].EndedDown;
-                    }
-
-                    {
-                        TIMED_BLOCK("Win32 Message Processing");
-                        GlobalMouseWheelZ = 0; // NOTE: Must be above ProcessPendingMessages to clear
-                        Win32ProcessPendingMessages(State, NewKeyboardController);
-                    }
-
-                    game_render_commands RenderCommands = {};
-                    RenderCommands.Dim = V2S(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)); // NOTE(chowie): Default non-fullscreen WinDim
-                    RenderCommands.MaxPushBufferSize = PushBufferSize;
-                    RenderCommands.PushBufferBase = PushBuffer;
-                    RenderCommands.PushBufferDataAt = PushBuffer;
-                    RenderCommands.MaxVertexCount = MaxVertexCount;
-                    RenderCommands.VertexArray = VertexArray;
-                    RenderCommands.QuadBitmaps = BitmapArray;
-                    RenderCommands.WhiteBitmap = &OpenGL.WhiteBitmap;
-
-                    v2s WinDim = Win32GetWinDim(Window);
-                    rect2i DrawRegion = AspectRatioFit(RenderCommands.Dim, WinDim);
-                    if(!GlobalPause)
-                    {
-                        {
-                            TIMED_BLOCK("Mouse Position");
-
-                            POINT MouseP;
-                            GetCursorPos(&MouseP);
-                            ScreenToClient(Window, &MouseP);
-                            // NOTE: Mouse is on bounds, not half-coordinates, in pixels
-                            v2 MouseXY = V2((f32)MouseP.x, (f32)((WinDim.Height - 1) - MouseP.y));
-                            v2 MouseUV = V2(Clamp01MapToRange((f32)DrawRegion.Min.x, MouseXY.x, (f32)DrawRegion.Max.x),
-                                            Clamp01MapToRange((f32)DrawRegion.Min.y, MouseXY.y, (f32)DrawRegion.Max.y));
-
-                            NewInput->Mouse =
-                            {
-                                (f32)RenderCommands.Dim.Width*MouseUV.x,
-                                (f32)RenderCommands.Dim.Height*MouseUV.y,
-                                (f32)Global_Simulation_InvertedZoom*GlobalMouseWheelZ,
-                            };
-
-                            NewInput->ShiftDown = (GetKeyState(VK_SHIFT) & BitSet(15));
-                            NewInput->AltDown = (GetKeyState(VK_MENU) & BitSet(15));
-                            NewInput->ControlDown = (GetKeyState(VK_CONTROL) & BitSet(15));
-                        }
-
-                        {
-                            TIMED_BLOCK("Keyboard Processing");
-
-                            DWORD WinButtonID[PlatformMouseButton_Count]
-                            {
-                                VK_LBUTTON,
-                                VK_MBUTTON,
-                                VK_RBUTTON,
-                                VK_XBUTTON1,
-                                VK_XBUTTON2,
-                            };
-
-                            forN(u32, ButtonIndex, PlatformMouseButton_Count)
-                            {
-                                NewInput->MouseButtons[ButtonIndex] = OldInput->MouseButtons[ButtonIndex];
-                                NewInput->MouseButtons[ButtonIndex].HalfTransitionCount = 0;
-                                Win32ProcessKeyboardMessage(&NewInput->MouseButtons[ButtonIndex],
-                                                            GetKeyState(WinButtonID[ButtonIndex]) & BitSet(15));
-                            }
-                        }
-
-                        {
-                            TIMED_BLOCK("XBox Controllers");
-
-                            // IMPORTANT: Currently you have to plug
-                            // the controller first before starting
-                            // the game. Change this to at any time?
-                            // TODO: Need to not poll disconnected controllers to avoid
-                            // xinput framerate hit on older libraries
-                            // TODO: Should we poll this more frequently?
-                            DWORD MaxControllerCount = XUSER_MAX_COUNT;
-                            if(MaxControllerCount > (Len(NewInput->Controllers) -1))
-                            {
-                                MaxControllerCount = (Len(NewInput->Controllers) -1);
-                            }
-
-                            forN(DWORD, ControllerIndex, MaxControllerCount)
-                            {
-                                DWORD OurControllerIndex = ControllerIndex + 1;
-                                game_controller_input *OldController = GetController(OldInput, OurControllerIndex);
-                                game_controller_input *NewController = GetController(NewInput, OurControllerIndex);
-
-                                XINPUT_STATE ControllerState;
-                                if(XBoxControllerPresent[ControllerIndex] &&
-                                   XInputGetState(ControllerIndex, &ControllerState) == ERROR_SUCCESS)
-                                {
-                                    NewController->IsConnected = true;
-                                    NewController->IsAnalog = OldController->IsAnalog;
-
-                                    // COULDDO: See if ControllerState.dwPacketNumber increments too rapidly
-                                    XINPUT_GAMEPAD *Pad = &ControllerState.Gamepad;
-
-                                    // COULDDO: This is a square deadzone, check XInput to verify
-                                    // that the deadzone is "round".
-                                    NewController->LStickAverage.x = Win32ProcessStickValue(
-                                        Pad->sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-                                    NewController->LStickAverage.y = Win32ProcessStickValue(
-                                        Pad->sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-                                    NewController->RStickAverage.x = Win32ProcessStickValue(
-                                        Pad->sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-                                    NewController->RStickAverage.y = Win32ProcessStickValue(
-                                        Pad->sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-
-                                    NewController->LTriggerAverage = Win32ProcessTriggerValue(
-                                        Pad->bLeftTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
-                                    NewController->RTriggerAverage = Win32ProcessTriggerValue(
-                                        Pad->bRightTrigger, XINPUT_GAMEPAD_TRIGGER_THRESHOLD);
-
-                                    if(Global_Simulation_ControllerRumble)
-                                    {
-                                        if(NewController->IsRumble)
-                                        {
-                                            Win32SetControllerRumble();
-                                        }
-                                    }
-
-                                    if((NewController->LStickAverage.x != 0.0f) ||
-                                       (NewController->LStickAverage.y != 0.0f) ||
-                                       (NewController->RStickAverage.x != 0.0f) ||
-                                       (NewController->RStickAverage.y != 0.0f))
-                                    {
-                                        NewController->IsAnalog = true;
-                                    }
-
-                                    if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_UP)
-                                    {
-                                        NewController->LStickAverage.y = 1.0f;
-                                        NewController->IsAnalog = false;
-                                    }
-
-                                    if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_DOWN)
-                                    {
-                                        NewController->LStickAverage.y = -1.0f;
-                                        NewController->IsAnalog = false;
-                                    }
-
-                                    if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_LEFT)
-                                    {
-                                        NewController->LStickAverage.x = -1.0f;
-                                        NewController->IsAnalog = false;
-                                    }
-
-                                    if(Pad->wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)
-                                    {
-                                        NewController->LStickAverage.x = 1.0f;
-                                        NewController->IsAnalog = false;
-                                    }
-
-                                    f32 Threshold = 0.5f;
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->LStickAverage.x < -Threshold) ? 1 : 0,
-                                        &OldController->MoveLeft, 1,
-                                        &NewController->MoveLeft);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->LStickAverage.x > Threshold) ? 1 : 0,
-                                        &OldController->MoveRight, 1,
-                                        &NewController->MoveRight);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->LStickAverage.y < -Threshold) ? 1 : 0,
-                                        &OldController->MoveDown, 1,
-                                        &NewController->MoveDown);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->LStickAverage.y > Threshold) ? 1 : 0,
-                                        &OldController->MoveUp, 1,
-                                        &NewController->MoveUp);
-
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->RStickAverage.x < -Threshold) ? 1 : 0,
-                                        &OldController->LookLeft, 1,
-                                        &NewController->LookLeft);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->RStickAverage.x > Threshold) ? 1 : 0,
-                                        &OldController->LookRight, 1,
-                                        &NewController->LookRight);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->RStickAverage.y < -Threshold) ? 1 : 0,
-                                        &OldController->LookDown, 1,
-                                        &NewController->LookDown);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->RStickAverage.y > Threshold) ? 1 : 0,
-                                        &OldController->LookUp, 1,
-                                        &NewController->LookUp);
-
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->LTriggerAverage < -Threshold) ? 1 : 0,
-                                        &OldController->LeftTrigger, 1,
-                                        &NewController->LeftTrigger);
-                                    Win32ProcessXInputDigitalButton(
-                                        (NewController->RTriggerAverage > Threshold) ? 1 : 0,
-                                        &OldController->RightTrigger, 1,
-                                        &NewController->RightTrigger);
-
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->ActionDown, XINPUT_GAMEPAD_A,
-                                                                    &NewController->ActionDown);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->ActionRight, XINPUT_GAMEPAD_B,
-                                                                    &NewController->ActionRight);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->ActionLeft, XINPUT_GAMEPAD_X,
-                                                                    &NewController->ActionLeft);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->ActionUp, XINPUT_GAMEPAD_Y,
-                                                                    &NewController->ActionUp);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->LeftShoulder, XINPUT_GAMEPAD_LEFT_SHOULDER,
-                                                                    &NewController->LeftShoulder);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->RightShoulder, XINPUT_GAMEPAD_RIGHT_SHOULDER,
-                                                                    &NewController->RightShoulder);
-
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->Start, XINPUT_GAMEPAD_START,
-                                                                    &NewController->Start);
-                                    Win32ProcessXInputDigitalButton(Pad->wButtons,
-                                                                    &OldController->Back, XINPUT_GAMEPAD_BACK,
-                                                                    &NewController->Back);
-                                }
-                                else
-                                {
-                                    // NOTE: The controller is not available
-                                    NewController->IsConnected = false;
-                                    XBoxControllerPresent[ControllerIndex] = false;
-                                }
-                            }
-                        }
-                    }
-                    END_BLOCK();
-
-                    //
-                    //
-                    //
-
-                    BEGIN_BLOCK("Game Update");
-
-                    if(!GlobalPause)
-                    {
-                        if(State->InputRecordingIndex)
-                        {
-                            Win32RecordInput(State, NewInput);
-                        }
-
-                        if(State->InputPlayingIndex)
-                        {
-                            game_input Temp = *NewInput;
-                            Win32PlayBackInput(State, NewInput);
-                            forN(u32, MouseButtonIndex, PlatformMouseButton_Count)
-                            {
-                                NewInput->MouseButtons[MouseButtonIndex] = Temp.MouseButtons[MouseButtonIndex];
-                            }
-
-                            NewInput->Mouse = Temp.Mouse;
-                        }
-
-                        if(GameTable.UpdateAndRender)
-                        {
-                            GameTable.UpdateAndRender(&GameMemory, NewInput, &RenderCommands);
-                            if(NewInput->FPSCursorCenter)
-                            {
-                                GlobalFPSCursorLock = false;
-                                GlobalShowCursor = true;
-                            }
-                            else
-                            {
-                                GlobalFPSCursorLock = true;
-                                GlobalShowCursor = false;
-                            }
-
-                            if(NewInput->QuitRequested)
-                            {
-                                GlobalRunning = false;
-                            }
-                        }
-                    }
-                    END_BLOCK();
-
-                    //
-                    //
-                    //
-
-                    BEGIN_BLOCK("Audio Update");
-                    if(!GlobalPause)
-                    {
-                        // RESOURCE: https://hero.handmade.network/forums/code-discussion/t/102-day_19_-_audio_latency
-                        // NOTE(chowie): Computes how much sound to write and where.
-                        u32 SamplesToWrite = 0;
-                        UINT32 SoundPaddingSize;
-                        if(SUCCEEDED(GlobalSoundClient->GetCurrentPadding(&SoundPaddingSize)))
-                        {
-                            // NOTE(chowie): We want x samples (1 frames
-                            // worth + latency). GetCurrentPadding returns
-                            // number of samples ready and has not been
-                            // read into the buffer. Thus, SamplesToWrite
-                            // should be x - padding.
-                            SamplesToWrite = (int)(SoundOutput.SecondaryBufferSize - SoundPaddingSize);
-                            if(SamplesToWrite > SoundOutput.LatencySampleCount)
-                            {
-                               SamplesToWrite = SoundOutput.LatencySampleCount;
-                            }
-                        }
-
-                        game_sound_output_buffer SoundBuffer = {};
-                        SoundBuffer.SamplesPerSecond = SoundOutput.SamplesPerSecond;
-                        SoundBuffer.SampleCount = SamplesToWrite;
-                        SoundBuffer.Samples = Samples;
-
-                        // IMPORTANT(chowie): Without this check the
-                        // lock file would fail, you would sleep on
-                        // executable reload, or use a stub!
-                        if(GameTable.GetSoundSamples)
-                        {
-                            // TODO(chowie): This seems superflous for getsound samples which takes both! But needed for fill sound buffer
-                            GameTable.GetSoundSamples(&GameMemory, &SoundBuffer);
-                        }
-
-                        Win32FillSoundBuffer(&SoundOutput, SamplesToWrite, &SoundBuffer);
-                        GlobalSoundClient->Start();
-                        // NOTE(chowie): Starts buffer the first time we
-                        // fill data in it, rather than filling the buffer
-                        // at init. It would introduce latency (you cannot
-                        // overwrite previous samples). Called after audio
-                        // engine has been initially loaded.
-                    }
-                    END_BLOCK();
-
-                    //
-                    //
-                    //
-
-#if BUILD_INTERNAL
-                    BEGIN_BLOCK("Debug Collation");
-
-                    FILETIME NewDLLWriteTime = Win32GetLastWriteTime(GameCode.Path.Game.FileName);
-                    b32 ExecutableNeedsToBeReloaded =
-                        (CompareFileTime(&NewDLLWriteTime, &GameCode.DLLLastWriteTime) != 0);
-
-                    GameMemory.ExecutableReloaded = false;
-                    if(ExecutableNeedsToBeReloaded)
-                    {
-                        // NOTE: Flush queues
-                        Win32CompleteAllWork(&HighPriorityQueue);
-                        Win32CompleteAllWork(&LowPriorityQueue);
-                        DEBUGSetEventRecording(false);
-                    }
-
-                    if(GameTable.DEBUGFrameEnd)
-                    {
-                        // NOTE: Give debug system to do the final collation round
-                        GameTable.DEBUGFrameEnd(&GameMemory, NewInput, &RenderCommands);
-                    }
-
-                    if(ExecutableNeedsToBeReloaded)
-                    {
-                        Win32UnloadGameCode(&GameCode);
-                        for(u32 LoadTryIndex = 0;
-                            !GameCode.IsValid && (LoadTryIndex < 100);
-                            ++LoadTryIndex)
-                        {
-                            Win32LoadGameCode(&GameCode);
-                            Sleep(100);
-                        }
-
-                        // NOTE: Leaves it unlocked in between two lines.
-                        // Because DLL is not being reloaded again, is locked
-                        // while it is being used.
-                        GameMemory.ExecutableReloaded = true;
-                        DEBUGSetEventRecording(GameCode.IsValid);
-                    }
-
-                    END_BLOCK();
+        END_BLOCK();
 #endif
 
-                    //
-                    //
-                    //
+        //
+        //
+        //
 
-                    BEGIN_BLOCK("Frame Display");
+        BEGIN_BLOCK("Frame Display");
 
-                    BeginTicketMutex(&TextureOpQueue->Mutex);
-                    texture_op *FirstTextureOp = TextureOpQueue->First;
-                    texture_op *LastTextureOp  = TextureOpQueue->Last;
-                    TextureOpQueue->Last = TextureOpQueue->First = 0; // STUDY: Same as separating them both "... = 0"
-                    EndTicketMutex(&TextureOpQueue->Mutex);
+        BeginTicketMutex(&TextureOpQueue->Mutex);
+        texture_op *FirstTextureOp = TextureOpQueue->First;
+        texture_op *LastTextureOp  = TextureOpQueue->Last;
+        TextureOpQueue->Last = TextureOpQueue->First = 0; // STUDY: Same as separating them both "... = 0"
+        EndTicketMutex(&TextureOpQueue->Mutex);
 
-                    if(FirstTextureOp)
-                    {
-                        Assert(LastTextureOp);
-                        OpenGLManageTextures(FirstTextureOp);
-                        BeginTicketMutex(&TextureOpQueue->Mutex);
-                        LastTextureOp->Next = TextureOpQueue->FirstFree;
-                        TextureOpQueue->FirstFree = FirstTextureOp;
-                        EndTicketMutex(&TextureOpQueue->Mutex);
-                    }
-
-                    HDC DeviceContext = GetDC(Window);
-                    Win32DisplayBufferInWindow(&RenderCommands, DeviceContext,
-                                               DrawRegion, WinDim, &FrameArena);
-                    ReleaseDC(Window, DeviceContext);
-
-                    FlipWallClock = Win32GetWallClock();
-
-                    Swap(game_input *, NewInput, OldInput);
-
-                    END_BLOCK();
-
-                    //
-                    // Timestep fix (TODO: Not Quite!)
-                    //
-
-                    LARGE_INTEGER EndCounter = Win32GetWallClock();
-
-                    f32 MeasuredSecondsPerFrame = Win32GetSecondsElapsed(LastCounter, EndCounter);
-                    f32 ExactTargetFramesPerUpdate = MeasuredSecondsPerFrame*(f32)MonitorRefreshHz;
-                    u32 NewExpectedFramesPerUpdate = RoundF32ToU32(ExactTargetFramesPerUpdate); // NOTE(chowie): Rounding trick to make f64 timestep work.
-                    ExpectedFramesPerUpdate = NewExpectedFramesPerUpdate;
-
-                    TargetSecondsPerFrame = MeasuredSecondsPerFrame;
-
-                    //
-                    //
-                    //
-
-                    // NOTE: Frame marker happens after debug is drawn, the mostrecentframe is not done yet.
-                    FRAME_MARKER(MeasuredSecondsPerFrame);
-                    LastCounter = EndCounter;
-                }
-            }
-            else
-            {
-                // TODO: Logging
-            }
-        }
-        else
+        if(FirstTextureOp)
         {
-            // TODO: Logging.
+            Assert(LastTextureOp);
+            OpenGLManageTextures(FirstTextureOp);
+            BeginTicketMutex(&TextureOpQueue->Mutex);
+            LastTextureOp->Next = TextureOpQueue->FirstFree;
+            TextureOpQueue->FirstFree = FirstTextureOp;
+            EndTicketMutex(&TextureOpQueue->Mutex);
         }
+
+        HDC DeviceContext = GetDC(Window);
+        Win32DisplayBufferInWindow(&RenderCommands, DeviceContext,
+                                    DrawRegion, WinDim, &FrameArena);
+        ReleaseDC(Window, DeviceContext);
+
+        FlipWallClock = Win32GetWallClock();
+
+        Swap(game_input *, NewInput, OldInput);
+
+        END_BLOCK();
+
+        //
+        // Timestep fix (TODO: Not Quite!)
+        //
+
+        LARGE_INTEGER EndCounter = Win32GetWallClock();
+
+        f32 MeasuredSecondsPerFrame = Win32GetSecondsElapsed(LastCounter, EndCounter);
+        f32 ExactTargetFramesPerUpdate = MeasuredSecondsPerFrame*(f32)MonitorRefreshHz;
+        u32 NewExpectedFramesPerUpdate = RoundF32ToU32(ExactTargetFramesPerUpdate); // NOTE(chowie): Rounding trick to make f64 timestep work.
+        ExpectedFramesPerUpdate = NewExpectedFramesPerUpdate;
+
+        TargetSecondsPerFrame = MeasuredSecondsPerFrame;
+
+        //
+        //
+        //
+
+        // NOTE: Frame marker happens after debug is drawn, the mostrecentframe is not done yet.
+        FRAME_MARKER(MeasuredSecondsPerFrame);
+        LastCounter = EndCounter;
     }
-    else
-    {
-        // TODO: Logging.
-    }
+    
+    
+    
 
     return(0);
 }

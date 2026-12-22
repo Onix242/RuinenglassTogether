@@ -18,11 +18,14 @@
 // RESOURCE(martins): https://gist.github.com/mmozeiko/38c64bb65855d783645c
 // NOTE(chowie): Thank you Martins for providing introductory code!
 internal void
-Win32InitWASAPI(win32_sound_function_table Table, s32 SamplesPerSecond, s32 BufferSizeInSamples)
+Win32InitWASAPI(win32_sound_function_table Table, win32_sound_output *SoundOutput, f32 GameUpdateHz)
 {
     // TODO(chowie): Abstract the audio api architecture?
     // TODO(chowie): Output HRESULT to be able to be inspected in watch window!
     // TODO(chowie): Test that FAILED = !SUCCEEDED
+  //
+
+  //
     if(FAILED(Table.CoInitializeEx(0, COINIT_SPEED_OVER_MEMORY)))
     {
         Assert(!"Error");
@@ -39,17 +42,23 @@ Win32InitWASAPI(win32_sound_function_table Table, s32 SamplesPerSecond, s32 Buff
     {
         Assert(!"Error");
     }
-
     if(FAILED(Device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, 0, (LPVOID*)&GlobalSoundClient)))
     {
         Assert(!"Error");
     }
 
+    GlobalSoundClient->GetMixFormat(&mixFormat);
+    SoundOutput->FramesOfAudioLatency = 1;
+    SoundOutput->SamplesPerSecond = (s32)mixFormat->nSamplesPerSec;
+    SoundOutput->BytesPerSample = sizeof(s16)*2;
+    SoundOutput->SecondaryBufferSize = SoundOutput->SamplesPerSecond*SoundOutput->BytesPerSample;
+    SoundOutput->LatencySampleCount = SoundOutput->FramesOfAudioLatency*(u32)(SoundOutput->SamplesPerSecond / GameUpdateHz); // NOTE(chowie): Number of samples that can be played without updating with new info
+  
     // STUDY(chowie): I reckon this duplicates the two sound buffers [LEFT RIGHT], compared to DSound.
     WAVEFORMATEXTENSIBLE WaveFormat = {};
     WaveFormat.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     WaveFormat.Format.nChannels = 2; // COULDDO: Explore multi-channel audio?
-    WaveFormat.Format.nSamplesPerSec = (DWORD)SamplesPerSecond;
+    WaveFormat.Format.nSamplesPerSec = (DWORD)SoundOutput->SamplesPerSecond;
     WaveFormat.Format.wBitsPerSample = 16; // NOTE(chowie): Really means how many bits per half a sample
     WaveFormat.Format.nBlockAlign = (WORD)((WaveFormat.Format.nChannels * WaveFormat.Format.wBitsPerSample) / 8); // NOTE(chowie): Interleaved bytes [LEFT RIGHT], "s16 for each channel (2) / 8 (in bytes)", just equals 4!
     WaveFormat.Format.nAvgBytesPerSec = WaveFormat.Format.nSamplesPerSec * WaveFormat.Format.nBlockAlign;
@@ -58,7 +67,7 @@ Win32InitWASAPI(win32_sound_function_table Table, s32 SamplesPerSecond, s32 Buff
     WaveFormat.dwChannelMask = KSAUDIO_SPEAKER_STEREO;
     WaveFormat.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
 
-    REFERENCE_TIME BufferDuration = 10000000ULL * BufferSizeInSamples / SamplesPerSecond; // NOTE(martins): Buffer size in 100 nanoseconds
+    REFERENCE_TIME BufferDuration = 10000000ULL * SoundOutput->SecondaryBufferSize / SoundOutput->SamplesPerSecond; // NOTE(martins): Buffer size in 100 nanoseconds
     if(FAILED(GlobalSoundClient->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_NOPERSIST, BufferDuration, 0, &WaveFormat.Format, 0)))
     {
         Assert(!"Error");
@@ -76,7 +85,7 @@ Win32InitWASAPI(win32_sound_function_table Table, s32 SamplesPerSecond, s32 Buff
     }
 
     // STUDY(by martins): Check if we got what we requested (better would to pass this value back as real buffer size)
-    Assert(BufferSizeInSamples <= (s32)SoundFrameCount);
+    Assert(SoundOutput->SecondaryBufferSize <= (s32)SoundFrameCount);
 }
 
 internal void
