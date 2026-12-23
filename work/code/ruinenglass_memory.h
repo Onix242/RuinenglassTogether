@@ -323,13 +323,10 @@ CheckArena(memory_arena *Arena)
     Assert(Arena->TempCount == 0);
 }
 
-// NOTE: General purpose mem copy - not for performance!
 internal void *
-Copy(memory_index Size, void *SourceInit, void *DestInit)
+Copy(umm Size, void *SourceInit, void *DestInit)
 {
-    u8 *Source = (u8 *)SourceInit;
-    u8 *Dest = (u8 *)DestInit;
-    while(Size--) {*Dest++ = *Source++;}
+    memcpy(DestInit, SourceInit, Size);
 
     return(DestInit);
 }

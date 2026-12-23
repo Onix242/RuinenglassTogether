@@ -3270,5 +3270,98 @@ D7samNormalisedMul(u8 A, u8 B)
     return (((u16)A + 1)*B) >> 8;
 }
 
+//
+// Triangle Number
+//
+
+inline u32
+TriangleNumber(u32 Value)
+{
+    u32 Result = (Value*(Value + 1) / 2);
+    return(Result);
+}
+
+inline u64
+TriangleNumber64(u64 Value)
+{
+    u64 Result = (Value*(Value + 1) / 2);
+    return(Result);
+}
+
+// RESOURCE(mason remaley): https://gamesbymason.com/2020/03/30/symmetric-matrices/
+// NOTE(chowie): For symmetric tables/matrix
+inline u32
+TriangleNumberMat(u32 Value)
+{
+    u32 Result = Value + TriangleNumber(Value);
+    return(Result);
+}
+
+inline u64
+TriangleNumberMat64(u64 Value)
+{
+    u64 Result = Value + TriangleNumber64(Value);
+    return(Result);
+}
+
+// RESOURCE(mason remaley): https://gamesbymason.com/2020/03/30/symmetric-matrices/
+// f(x,y) = (x + (y)(y+1)/2), x = low/column, y = high/triangle
+// NOTE(chowie): For asymmetric tables/matrix
+inline u32
+TriangleNumberMat(v2u Value)
+{
+    u32 Result = Value.x + TriangleNumber(Value.y);
+    return(Result);
+}
+
+inline u64
+TriangleNumberMat64(v2u64 Value)
+{
+    u64 Result = Value.x + TriangleNumber64(Value.y);
+    return(Result);
+}
+
+// RESOURCE(): https://stackoverflow.com/questions/2913215/fastest-method-to-define-whether-a-number-is-a-triangular-number
+inline f32
+IsTriangleNumber(u32 Value)
+{
+    f32 Result = (Sqrt(8*(f32)Value + 1) - 1)/2;
+    return(Result);
+}
+
+// COULDDO(chowie): Could I not delay "-1)/2" later until after
+// FloorF64toU64?, then don't need CurrentTriangleNumber? Yes you can,
+// but I don't understand how to simplify everything.
+inline f64
+IsTriangleNumber64(u64 Value)
+{
+    f64 Result = (Sqrt(8*(f64)Value + 1) - 1)/2;
+    return(Result);
+}
+
+inline u16
+GetPairwiseRow16(u32 Ordinal)
+{
+    f32 Row = IsTriangleNumber(Ordinal);
+    u16 Result = FloorF32ToU16(Row); // STUDY(chowie): New technique I observed to quickly get the row!
+    return(Result);
+}
+
+inline u32
+GetPairwiseRow32(u32 Ordinal)
+{
+    f32 Row = IsTriangleNumber(Ordinal);
+    u32 Result = FloorF32ToU32(Row); // STUDY(chowie): New technique I observed to quickly get the row!
+    return(Result);
+}
+
+inline u64
+GetPairwiseRow64(u64 Ordinal)
+{
+    f64 Row = IsTriangleNumber64(Ordinal);
+    u64 Result = FloorF64ToU64(Row); // STUDY(chowie): New technique I observed to quickly get the row!
+    return(Result);
+}
+
 #define RUINENGLASS_MATH_H
 #endif

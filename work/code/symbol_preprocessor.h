@@ -19,6 +19,8 @@
 // /loc/loc_generated.csv
 //
 
+// IMPORTANT: Dump script into symbol_generated.cpp, so one can easily
+// refer to symbol_generated.h
 // RESOURCE: https://hoi4.paradoxwikis.com/Localisation
 // RESOURCE: QA - https://dukope.com/devlogs/papers-please/localizing-2/
 // TODO:
