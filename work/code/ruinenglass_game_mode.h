@@ -38,6 +38,7 @@ internal void EndTaskWithMemory(task_with_memory *Task);
 
 // TODO: IMPORTANT: Combine all .h files into .cpp counterparts? Some
 // functions may need reordering into new files? May need a preprocessor
+#include "ruinenglass_graph.cpp"
 #include "ruinenglass_world.cpp"
 
 #include "ruinenglass_camera.h"

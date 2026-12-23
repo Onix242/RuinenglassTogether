@@ -137,6 +137,19 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     DefaultLangToText(DefaultLang, DefaultLang + sizeof(DefaultLang));
 
     //
+    // Graph Test TODO: Remove and use this for various things!
+    //
+
+    dense_graph *Graph = InitDenseGraph(&TranState->TranArena, PAIRWISE_TABLE_MAX(Len(WaypointTopicSymbols)),
+                                        Len(WaypointTopicSymbols));
+    AddOrUpdateDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt, $lnk_superst, EdgeType_BtoA);
+
+    ClearDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt);
+
+    u32 NeighbourCount = TraverseNeighbours(&TranState->TranArena, Graph, top_govt, EdgeType_AtoB);
+    u32 *OppositeRows = GetRemaleyHashTableOppositeRows(&TranState->TranArena, top_govt, Graph->NodeMax);
+
+    //
     // Render
     //
 

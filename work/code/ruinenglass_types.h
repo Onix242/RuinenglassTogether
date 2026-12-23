@@ -325,6 +325,31 @@ union v2u
     u32 E[2];
 };
 
+union v2u64
+{
+    struct
+    {
+        u64 x, y;
+    };
+    struct
+    {
+        u64 Width, Height;
+    };
+    struct
+    {
+        u64 a, b; // NOTE(chowie): For making equations
+    };
+    struct
+    {
+        u64 Min, Max;
+    };
+    struct
+    {
+        u64 Start, End; // NOTE(chowie): For animation
+    };
+    u64 E[2];
+};
+
 union v2s
 {
     struct
@@ -346,6 +371,10 @@ union v2s
     struct
     {
         s32 Width, Height;
+    };
+    struct
+    {
+        s32 Start, End; // NOTE(chowie): For animation
     };
     s32 E[2];
 };

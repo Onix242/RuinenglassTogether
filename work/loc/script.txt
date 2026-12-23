@@ -1,19 +1,138 @@
-=== $map_chapel1a $map_bridge1a
-::: $top_culprit -> $top_religion <-> $top_statue // NOTE: Non-realistic
+/* Syntax:
 
-| $npc_crowd1n
+Externs:
+$... (any reference e.g. $img_, $npc_)
 
--->
--- Did you hear? It's the infamous thief, again...
--%- Yeah, I've been following the news.
--%- Not this again? $img_guard1a
+Say:
+$...: (Someone Say aloud e.g. "$npc_guard01: ...")
+@@... (P1 say something to oneself)
 
--->
--- So the guild have been justifying their crimes with religion
--- Didn't the other guild use that same reason!?
+Fairmath Stats:
+$...+p (modify stat with punchy increase)
+$...+l (modify stat with large increase)
+$...+m (modify stat with medium increase)
+$...+s (modify stat with small increase)
 
--->
--- I remember this statue, beautiful.
+$...-p (modify stat with punchy decrease)
+$...-l (modify stat with large decrease)
+$...-m (modify stat with medium decrease)
+$...-s (modify stat with small decrease)
+
+$...+10 (modify stat by % increase)
+$...-10 (modify stat by % decrease)
+
+If Statement:
+$... :: ... (combine a modifier like fairmath stats on cond right)
+
+Headings/Labels/Directives:
+==== (chapter)
+=== (label)
+>> (directed node link)
+<> (undirected node link)
+-- (body)
+~~~~ (scoped defer by chapter)
+~~~ (scoped defer by label)
+~~ (scoped defer by node)
+
+Headings/Labels/Directives Modifiers:
+>>* (jump to)
+--% (randomise from choice, must have at least 2)
+--! (quick speech bubble)
+--[/] (wait for player input e.g. $ui_ input. Like spinning old ASCII timers)
+--h1 (text size h1)
+--h2 (text size h2)
+--h3 (text size h3)
+--h4 (text size h4)
+
+Text Formatting:
+***...*** (italics)
+**...** (bold)
+
+*/
+
+==== $dbg_docs
+
+=== $dbg_name
+>> Happy with your name?
+
+>>* Lie $chp_1
+-- Of Course!
+-- Waiting...
+-- Waiting...
+-- Done!
+
+>>* Maybe I should $chp_2
+-- Actually, let's change it
+-- $ui_keyboard
+
+=== $dbg_stat
+$stat_curious+p
+$stat_curious-l
+$stat_curious-m
+$stat_curious-s
+
+=== $dbg_convo
+$npc_guard01:
+-- Come at me!
+
+$npc_guard02 :: $stat_sad+p
+
+$npc_guard02:
+-- Me too!
+@@ Does he know?
+
+=== $dbg_oexpress
+
+>> $plc_carriage
+--% Not here!
+--% Definitely, not here either
+
+>> $top_culprit
+-- So where was it again?
+
+>> $top_religion
+
+==== $chp_intro
+
+=== $tut_rpl
+--[/] Put a direction in the timeline below $ui_k_up $ui_k_down $ui_k_left $ui_k_right
+-- See the rows and columns has numbers on the side
+-- These numbers represent how many frames until a row or column stretches in a direction
+--! 1 means on **every frame**, this row will stretch
+
+==== $chp_1
+
+=== $sce_getaway :: $map_chapel1a $map_bridge1a
+$npc_crowd01:
+
+--h1 Wow!
+
+>> $top_culprit $top_religion / $lnk_royalty
+-- So the criminal have been justifying their crimes with religion.
+-- Didn't the other criminal use that same reason!?
+
+~~~ Gah! No culprit around here?
+
+<> $top_religion $top_statue / $lnk_chamber
+~~ Eeep! Where's the lights? $stat_curious+p
+
+-- It's a popular religion, the statues has a third eye and praying?
+
+>>* $top_revolt :: $rpl_revolt && $stat_curious>=50
+
+--% You should see the other statues?
+--% Are they surrounded with **water**? $img_guard1a
+
+-- Eeep!
+
+>>* $top_revolt
+-- There's been lots of __social unrest__ in the guild.
+
+=== $sce_outback
+$nar_guard01:
+-- There's nothing left
+
+==== $chp_2
 
 // NOTE: _generated.txt would change to be $211226...
-// TODO: "Belief function" passed by the world state that sets of the chain of commands!
+// TODO: "Belief/evaluation function" passed by the world state that sets off the chain of commands!
