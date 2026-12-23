@@ -283,7 +283,13 @@ typedef PLATFORM_DEALLOCATE_MEMORY(platform_deallocate_memory);
 typedef void platform_add_entry(platform_work_queue *Queue, platform_work_queue_callback *Callback, void *Data);
 typedef void platform_complete_all_work(platform_work_queue *Queue);
 
-typedef u32 platform_get_preferred_languages(char *Out, u32 Size);
+struct lang_tags
+{
+    string Tags[8];
+    u32 Max;
+};
+
+typedef void platform_get_preferred_languages(w16 *Out, u32 Size, lang_tags *Result);
 
 struct platform_texture_op_queue
 {

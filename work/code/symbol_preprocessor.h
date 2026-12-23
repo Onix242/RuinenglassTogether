@@ -67,14 +67,6 @@
 // Removed core libs and replaced with specific functions
 //
 
-struct buffer
-{
-    umm Size;
-    u8 *Data;
-};
-typedef buffer string;
-#define CONST_STRING(String) {sizeof(String) - 1, (u8 *)(String)}
-
 #define RADIX40_MAX_STRING_SIZE 12
 global string Radix40ToAscii = CONST_STRING("?0123456789_.abcdefghijklmnopqrstuvwxyz"); // 39/40
 

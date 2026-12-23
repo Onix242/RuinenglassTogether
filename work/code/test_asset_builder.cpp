@@ -8,6 +8,9 @@
     
 #include "test_asset_builder.h"
 
+// TODO(chowie): Also load csv into pack file format here in
+// test_asset_builder. And into a string table?
+
 #define BITMAP_BYTES_PER_PIXEL 4
 
 #pragma pack(push, 1)

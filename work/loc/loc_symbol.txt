@@ -1,7 +1,7 @@
 $set_l_en_US
 $set_l_en_GB
-$set_l_en_FR
-$set_l_en_CA
+$set_l_fr_FR
+$set_l_fr_CA
 $set_l_it_IT
 $set_l_de_DE
 $set_l_es_ES

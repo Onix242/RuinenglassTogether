@@ -821,6 +821,14 @@ struct v4_4x
     };
 };
 
+struct buffer
+{
+    umm Size;
+    u8 *Data;
+};
+typedef buffer string;
+#define CONST_STRING(String) {sizeof(String) - 1, (u8 *)(String)}
+
 //
 // Atomics
 //
