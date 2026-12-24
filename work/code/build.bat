@@ -22,7 +22,7 @@ set OptimiseFlags=  -Od -Gm- -GR- -EHa- -Oi -fp:except-
 set DebugFlags=     -Zo -FC -Z7 -Fm
 set CompilerFlags=  -MTd -nologo %BuildFlags% %WarningFlags% %OptimiseFlags% %DebugFlags%
 
-set LibsFlags=       user32.lib gdi32.lib winmm.lib opengl32.lib
+set LibsFlags=       user32.lib gdi32.lib winmm.lib opengl32.lib advapi32.lib
 set LinkerShared=   -link -CETCOMPAT -incremental:no -opt:ref
 set LinkerFlags=    %LinkerShared% %LibsFlags%
 

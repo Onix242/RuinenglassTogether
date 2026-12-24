@@ -233,6 +233,7 @@ ToRadix40(u8 c)
                 Result = 1 + 9;
             } break;
 
+            case '-':
             case '_':
             case ' ':
             {

@@ -12,7 +12,7 @@
   - Saved games locations
   - Getting a handle to own executable file
   - Raw Input (support for multiple keyboard) RESOURCE: https://github.com/MysteriousJ/Joystick-Input-Examples
-  - GetKeyboardLayout (for French keyboards, international WASD support)
+  - GetKeyboardLayout(0) (for French keyboards, international WASD support)
   - ChangeDisplaySettings option if we detect slow fullscreen blit?
   - Scan Codes? https://handmade.network/forums/articles/t/2823-keyboard_inputs_-_scancodes%252C_raw_input%252C_text_input%252C_key_names
 
@@ -51,7 +51,7 @@ debug_table *GlobalDebugTable = &GlobalDebugTable_;
 #include <audioclient.h>
 global IAudioClient *GlobalSoundClient;
 global IAudioRenderClient *GlobalSoundRenderClient;
-WAVEFORMATEX *mixFormat;
+global WAVEFORMATEX *mixFormat;
 
 global s64 GlobalPerfCountFrequency;
 global b32 GlobalVulkanRenderer;
@@ -516,34 +516,21 @@ Win32DisplayBufferInWindow(game_render_commands *Commands,
     EndTemporaryMemory(TempMem);
 }
 
-// NOTE: Writes a double-null-terminated list of language tags (e.g. "en-US\0fr-FR\0\0")
-internal u32
-Win32GetPreferredLanguages(char *Out, u32 Size)
+// COULDDO: Technically not the official API, but couldn't get
+// Getuserpreferreduilanguages() to get more than one language!
+//    if(status != ERROR_SUCCESS)
+//    {
+//        ULONG LangCount = 0;
+//        w16 LangData[512];
+//        ULONG LangDataSize = Len(LangData);
+//        GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &LangCount, LangData, &LangDataSize);
+//    }
+internal void
+Win32GetPreferredLanguages(w16 *Buffer, u32 Size, lang_tags *Result)
 {
-    w16 LangData[512];
-    ULONG LangCount = 0;
-    ULONG LangDataSize = Len(LangData); // NOTE: Cannot pass down length directly because of GetUserPreferredUILanguages
-
-    if(FAILED(GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &LangCount, LangData, &LangDataSize)))
-    {
-        // NOTE: Fails if user has ~50+ languages installed
-        Assert(!"Error");
-    }
-
-    ULONG CopyCount = (LangDataSize < (ULONG)Size) ? LangDataSize : ((ULONG)Size - 2); // NOTE: Leave room for final '\0\0'
-    forN(ULONG, i, CopyCount)
-    {
-        Out[i] = (char)LangData[i];
-    }
-
-    // NOTE: Guarantees double-null termination even if truncated
-    if(LangDataSize > (ULONG)Size)
-    {
-        Out[CopyCount] = '\0';
-        Out[CopyCount + 1] = '\0';
-    }
-
-    return((u32)LangCount);
+    LSTATUS Status = RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\International\\User Profile",
+                                  L"Languages", RRF_RT_REG_MULTI_SZ, NULL, Buffer, &(DWORD)Size);
+    DefaultLangToText(Buffer, Buffer + Size, Result);
 }
 
 int WINAPI
@@ -699,9 +686,6 @@ wWinMain(HINSTANCE Instance,
 
     if(!Samples) { Assert(!"Error"); }
 
-    LARGE_INTEGER LastCounter = Win32GetWallClock();
-    LARGE_INTEGER FlipWallClock = Win32GetWallClock();
-
     // TODO: This transforms the game into one where you
     // have to plug the controller at startup. Not ideal!
     // Monitor XBoxControllers for being plugged in after
@@ -721,8 +705,11 @@ wWinMain(HINSTANCE Instance,
     DEBUGSetEventRecording(GameCode.IsValid);
 
     ShowWindow(Window, SW_SHOW);
+
+    LARGE_INTEGER LastCounter = Win32GetWallClock();
     u32 ExpectedFramesPerUpdate = 1;
     f32 TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate/(f32)GameUpdateHz;
+
     GlobalRunning = true;
     while(GlobalRunning)
     {
@@ -1161,32 +1148,32 @@ wWinMain(HINSTANCE Instance,
                                     DrawRegion, WinDim, &FrameArena);
         ReleaseDC(Window, DeviceContext);
 
-        FlipWallClock = Win32GetWallClock();
-
         Swap(game_input *, NewInput, OldInput);
 
         END_BLOCK();
 
         //
-        // Timestep fix (TODO: Not Quite!)
+        // TODO: Better Timestep Fix?
         //
+
+        // RESOURCE(): https://jakubtomsu.github.io/posts/input_in_fixed_timestep/
+        // TODO: Double-buffered gamestate timetep?
 
         LARGE_INTEGER EndCounter = Win32GetWallClock();
-
         f32 MeasuredSecondsPerFrame = Win32GetSecondsElapsed(LastCounter, EndCounter);
-        f32 ExactTargetFramesPerUpdate = MeasuredSecondsPerFrame*(f32)MonitorRefreshHz;
-        u32 NewExpectedFramesPerUpdate = RoundF32ToU32(ExactTargetFramesPerUpdate); // NOTE(chowie): Rounding trick to make f64 timestep work.
-        ExpectedFramesPerUpdate = NewExpectedFramesPerUpdate;
-
-        TargetSecondsPerFrame = MeasuredSecondsPerFrame;
-
-        //
-        //
-        //
-
-        // NOTE: Frame marker happens after debug is drawn, the mostrecentframe is not done yet.
-        FRAME_MARKER(MeasuredSecondsPerFrame);
         LastCounter = EndCounter;
+
+        f32 ExactTargetFramesPerUpdate = MeasuredSecondsPerFrame * (f32)MonitorRefreshHz;
+        u32 NewExpectedFramesPerUpdate = RoundF32ToU32(ExactTargetFramesPerUpdate);
+
+        // NOTE: Clamp so stalls/breakpoints don't cause huge physics steps or 0-dt freezes
+        if(NewExpectedFramesPerUpdate < 1) { NewExpectedFramesPerUpdate = 1; }
+        if(NewExpectedFramesPerUpdate > 4) { NewExpectedFramesPerUpdate = 4; }
+
+        ExpectedFramesPerUpdate = NewExpectedFramesPerUpdate;
+        TargetSecondsPerFrame = (f32)ExpectedFramesPerUpdate / (f32)MonitorRefreshHz;
+
+        FRAME_MARKER(MeasuredSecondsPerFrame);
     }
 
     return(0);

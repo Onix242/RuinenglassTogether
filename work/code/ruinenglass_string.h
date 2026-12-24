@@ -7,12 +7,6 @@
    $Notice: $
    ======================================================================== */
 
-struct buffer
-{
-    umm Size;
-    u8 *Data;
-};
-typedef buffer string;
 #define CONST_STRING(String) {sizeof(String) - 1, (u8 *)(String)}
 
 //
@@ -1427,6 +1421,106 @@ FormatString(umm DestSize, char *Dest, char *Format, ...)
     va_end(ArgList);
 
     return(Result);
+}
+
+
+internal s32
+Utf16ToUtf8(w16 *Source, s32 Wlen, u8 *Dest, s32 DestCap)
+{
+    s32 Result = 0;
+
+    s32 Index = 0;
+    while(Index < Wlen)
+    {
+        u32 Codepoint = Source[Index++];
+
+        // Handle UTF-16 surrogate pairs (characters >= U+10000)
+        if(Codepoint >= 0xD800 && Codepoint <= 0xDBFF)
+        {
+            if(Index < Wlen && Source[Index] >= 0xDC00 && Source[Index] <= 0xDFFF)
+            {
+                u32 Low = Source[Index++];
+                Codepoint = 0x10000 + (((Codepoint - 0xD800) << 10) | (Low - 0xDC00));
+            }
+            else
+            {
+                Codepoint = 0xFFFD; // Replacement character for unpaired surrogate
+            }
+        }
+        else if(Codepoint >= 0xDC00 && Codepoint <= 0xDFFF)
+        {
+            Codepoint = 0xFFFD; // Unpaired low surrogate
+        }
+
+        // Encode Codepoint into UTF-8 bytes
+        if(Codepoint <= 0x7F)
+        {
+            if(Result + 1 > DestCap) return -1;
+            Dest[Result++] = (u8)Codepoint;
+        }
+        else if(Codepoint <= 0x7FF)
+        {
+            if(Result + 2 > DestCap) return -1;
+            Dest[Result++] = (u8)(0xC0 | (Codepoint >> 6));
+            Dest[Result++] = (u8)(0x80 | (Codepoint & 0x3F));
+        }
+        else if(Codepoint <= 0xFFFF)
+        {
+            if(Result + 3 > DestCap) return -1;
+            Dest[Result++] = (u8)(0xE0 | (Codepoint >> 12));
+            Dest[Result++] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
+            Dest[Result++] = (u8)(0x80 | (Codepoint & 0x3F));
+        }
+        else
+        {
+            if(Result + 4 > DestCap) return -1;
+            Dest[Result++] = (u8)(0xF0 | (Codepoint >> 18));
+            Dest[Result++] = (u8)(0x80 | ((Codepoint >> 12) & 0x3F));
+            Dest[Result++] = (u8)(0x80 | ((Codepoint >> 6) & 0x3F));
+            Dest[Result++] = (u8)(0x80 | (Codepoint & 0x3F));
+        }
+    }
+
+    return(Result);
+}
+
+internal void
+DefaultLangToText(w16 *Buffer, w16 *End, lang_tags *Result)
+{
+    u8 Storage[512]; // TODO: Do you even need this?
+    u8 *At = Storage;
+    u8 *AtEnd = Storage + sizeof(Storage);
+
+    w16 *Current = Buffer;
+    while(Current < End && *Current != L'\0' && Result->Max < Len(Result->Tags))
+    {
+        w16 *Start = Current;
+        while(Current < End && *Current != L'\0') // NOTE: w16 String has both \0 \0\0
+        {
+            ++Current;
+        }
+
+        s32 wlen = (s32)(Current - Start);
+        if(wlen > 0)
+        {
+            umm Remaining = AtEnd - At;
+            if(Remaining <= 0) break;
+
+            s32 MaxBytes = (Remaining > 255) ? 255 : (int)Remaining;
+            s32 BytesWritten = Utf16ToUtf8(Start, wlen, At, MaxBytes);
+            if(BytesWritten > 0)
+            {
+                string *tag = &Result->Tags[Result->Max++];
+                tag->Size = (u8)BytesWritten;
+                tag->Data = At;
+
+                At += BytesWritten;
+                *At++ = '\0'; // NOTE: Separates each tag in storage
+            }
+        }
+
+        ++Current; // NOTE: Advances past w16 '\0'
+    }
 }
 
 #define RUINENGLASS_STRING_H

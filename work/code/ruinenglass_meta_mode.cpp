@@ -31,6 +31,33 @@ CheckForMetaInput(game_state *GameState, tran_state *TranState, game_input *Inpu
     return(Result);
 }
 
+internal u64
+GetFirstAvailablePreferenceID(lang_tags LangTags)
+{
+    u64 Result = 0;
+
+    b32 Running = true;
+    u64 Prefix = ToRadix40(CONST_STRING("set_l_"));
+    for(u32 TagIndex = 0;
+        (TagIndex < LangTags.Max) && Running;
+        ++TagIndex)
+    {
+        u64 FirstPreference = ToRadix40(Prefix, LangTags.Tags[TagIndex]);
+        switch(FirstPreference)
+        {
+            case $set_l_en_US:
+            case $set_l_fr_FR:
+            case $set_l_it_IT:
+            {
+                Result = FirstPreference;
+                Running = false;
+            } break;
+        }
+    }
+
+    return(Result);
+}
+
 #define CUTSCENE_WARMUP_SECONDS 2.0f
 
 internal void
