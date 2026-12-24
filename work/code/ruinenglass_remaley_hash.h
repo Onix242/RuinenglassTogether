@@ -16,47 +16,63 @@
     Logline: 2->1 Invertible Perfect Hash for Graph Adjacency List
 
     IMPORTANT: Details:
+
     - Input order agnostic (pairwise means swaps min to ensure ID is
       consistent), A must always be the highest value. Thus,
       simplifying the API.
+
     - Supports self-loop edges (diagonal of matrix), e.g. RemaleyHash(1, 1)
+
     - Supports null edges, e.g. RemaleyHash(1, 0)
+
     - Hash can be inverted to get the original row/col, when combined
       with a fixed array. The hash doesn't need to be saved, reverse
       the array's index (if you're filtering by type e.g. weight).
+
     - Avoids double dispatch problem i.e. updating edges between nodes
       usually means updating on both ends. Remaley hash stores a
       single edge as a number and updates both ends simultaneously by
       altering the number, O(n).
+
     - Same code for hash is used for interval overlap (animation timelines)
 
     IMPORTANT: How to use:
+
     - RemaleyHash(A, B);
       Typically, A, B are enums/types.
+
     - Later, can check an index's row/col via InvertRemaleyHash(Index);
 
     IMPORTANT: Where to use:
+
     - Narrative Simulation:
       = Map social NPC relationship web(s) e.g. Who knows who
       = Emotional matrix for narrative/story games
       = You may combine/nest all of the above!
         e.g. struct NarrativeRemaleyHashEdge { u32 SocialRelations; u32 EmotionMatrix; u32 FAVVE; }
+
     - Spatial connections between towns/cities (most 4x games/MMOs/Metroidvanias), 
     (for level design) if the player can access it from their locations.
     It could mean if a road should be procedurally generated or not.
     OR just as documentation like Breath of the Wild.
       = On a micro-scale, random generation of buildings/houses? E.g. should
       the kitchen be connected to the living room or not?
+
     - Correlation between different parameters (for procedural animation systems),
     maybe you want to cut down on the total number of parameters (to simplify).
+
     - Expand out settings e.g. [software render  render by Win GDI]
                                [opengl render    render by Opengl]
+
     - Collision response system handled differently for each type
+
     - Type knockout chart like in a tournament, to check if everyone beat each other
+
     - Pairwise Comparison Surveys, "what out of two options do you like more?"
       = Winrate
       = Probabilistic: Bayesian/Glicko/Trueskill ELO score in competitive games
       = Binary: If only one person votes
+
     - "Interval Overlap" for:
       = Timeline systems (12/24 hr clock in-game or animation timeline systems too!)
         point = within an hour
@@ -65,6 +81,7 @@
         point = 1 number (priority)
         interval = 2 numbers (priorities)
         Convenience of auto swapping numbers around (lowest to highest)
+
     - Simple 3D modelling program?
       = InvertRemaleyHash(), then take vertices and rehash (with
       itself) e.g. RemaleyHash(2) to vertices without maintaining an
@@ -145,7 +162,7 @@ VerifyEdgeIntegrity(u16 Source, u16 Copy)
 // Anger-Anger, Anger-Stress, Anger-Calm ... etc
 // NOTE(chowie): Searching is O(RowMax)
 internal u32 *
-GetRemaleyHashTableOppositeRows(memory_arena *Arena, u16 Row, u32 PairwiseTableCount)
+GetRemaleyHashTableOppositeRowsByIndex(memory_arena *Arena, u16 Row, u32 PairwiseTableCount)
 {
     u32 *Result = PushArray(Arena, u32, PairwiseTableCount);
     forN(u32, RemaleyHashIndex, PairwiseTableCount)

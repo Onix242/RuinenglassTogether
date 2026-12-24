@@ -274,7 +274,7 @@ struct platform_work_queue;
 #define PLATFORM_WORK_QUEUE_CALLBACK(name) void name(platform_work_queue *Queue, void *Data)
 typedef PLATFORM_WORK_QUEUE_CALLBACK(platform_work_queue_callback);
 
-#define PLATFORM_ALLOCATE_MEMORY(name) platform_memory_block *name(memory_index Size, enum64(platform_memory_block_flags) Flags)
+#define PLATFORM_ALLOCATE_MEMORY(name) platform_memory_block *name(umm Size, enum64(platform_memory_block_flags) Flags)
 typedef PLATFORM_ALLOCATE_MEMORY(platform_allocate_memory);
 
 #define PLATFORM_DEALLOCATE_MEMORY(name) void name(platform_memory_block *Block)

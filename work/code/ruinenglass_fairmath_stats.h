@@ -11,10 +11,10 @@
         WHAT IS FAIRMATH?
    ******************************
 
-   A percentage-based incremental averaging using LERP (vector-based
-   ish system). That effectively, moderates itself +tive or -tive
-   change towards the centre, 50%. "Moderates itself" means, no manual
-   if() oversight
+   Logline: A percentage-based incremental averaging using LERP
+   (vector-based ish system). That effectively, moderates itself +tive
+   or -tive change towards the centre, 50%. "Moderates itself" means,
+   no manual if() oversight
 
    Like ELO systems, any changes at the absolutes pulls you towards
    the average, 50%. E.g. At 100%, a loss might be -20%, compared to
@@ -35,14 +35,21 @@
    and must be set manually. In other words, at most 1% or 99%. I
    suspect XCOM uses this (relevant at the time).
 
-   Use for:
+   IMPORTANT: Use for:
+
    - Personality stats e.g. happy-to-sad, hygenic-to-stinky
+
    - Binary morality system like Fable
+
    - XCOM is really good example, shooting average is 50% with a dramatic
    falloff for shotguns and sniper rifles. LERP is mapped to distances.
+
    - Season/Temperature/Rain system. Drammatic drop to normal/clear
+
    - Renown system
+
    - Any diminishing returns for repeated actions
+
    - Pity system (if you're at the bottom and less on the top)
 
    IMPORTANT(chowie): Still need utility-based AI (weights) to select

@@ -12,7 +12,7 @@ struct memory_arena
 {
     // TODO: If we see perf problems, move to used/base/size out?
     platform_memory_block *CurrentBlock;
-    memory_index MinimumBlockSize;
+    umm MinimumBlockSize;
 
     enum64(platform_memory_block_flags) AllocationFlags;
     s32 TempCount;
@@ -33,7 +33,7 @@ struct temporary_memory
 #define ZeroStruct(Instance) ZeroSize(sizeof(Instance), &(Instance))
 #define ZeroArray(Count, Pointer) ZeroSize(Count*sizeof((Pointer)[0]), Pointer)
 internal void
-ZeroSize(memory_index Size, void *Ptr)
+ZeroSize(umm Size, void *Ptr)
 {
     u8 *Byte = (u8 *)Ptr;
     while(Size--)
@@ -46,18 +46,18 @@ ZeroSize(memory_index Size, void *Ptr)
 // initialising them with any memory. We can just set a minimum block
 // size then know to expand.
 internal void
-SetMinimumBlockSize(memory_arena *Arena, memory_index MinimumBlockSize)
+SetMinimumBlockSize(memory_arena *Arena, umm MinimumBlockSize)
 {
     Arena->MinimumBlockSize = MinimumBlockSize;
 }
 
-internal memory_index
-GetAlignmentOffset(memory_arena *Arena, memory_index Alignment)
+internal umm
+GetAlignmentOffset(memory_arena *Arena, umm Alignment)
 {
-    memory_index AlignmentOffset = 0;
+    umm AlignmentOffset = 0;
 
-    memory_index ResultPointer = (memory_index)Arena->CurrentBlock->Base + Arena->CurrentBlock->Used;
-    memory_index AlignmentMask = Alignment - 1;
+    umm ResultPointer = (umm)Arena->CurrentBlock->Base + Arena->CurrentBlock->Used;
+    umm AlignmentMask = Alignment - 1;
     if(ResultPointer & AlignmentMask)
     {
         AlignmentOffset = Alignment - (ResultPointer & AlignmentMask);
@@ -151,32 +151,32 @@ NonRestoredArena(void)
 // Not the size we'll need in the new allocation but need to assume
 // we need to be always aligned
 // IMPORTANT: Only useful for knowing base pointer is overflow checking
-internal memory_index
-GetEffectiveSizeFor(memory_arena *Arena, memory_index SizeInit, arena_push_params Params = DefaultArenaParams())
+internal umm
+GetEffectiveSizeFor(memory_arena *Arena, umm SizeInit, arena_push_params Params = DefaultArenaParams())
 {
-    memory_index Size = SizeInit;
+    umm Size = SizeInit;
 
-    memory_index AlignmentOffset = GetAlignmentOffset(Arena, Params.Alignment);
+    umm AlignmentOffset = GetAlignmentOffset(Arena, Params.Alignment);
     Size += AlignmentOffset;
 
     return(Size);
 }
 
 internal b32
-ArenaHasRoomFor(memory_arena *Arena, memory_index SizeInit, arena_push_params Params = DefaultArenaParams())
+ArenaHasRoomFor(memory_arena *Arena, umm SizeInit, arena_push_params Params = DefaultArenaParams())
 {
-    memory_index Size = GetEffectiveSizeFor(Arena, SizeInit, Params);
+    umm Size = GetEffectiveSizeFor(Arena, SizeInit, Params);
     b32 Result = ((Arena->CurrentBlock->Used + Size) <= Arena->CurrentBlock->Size);
     return(Result);
 }
 
 // NOTE: Allocations should always want to clear probably? Maybe not the world?
 internal void *
-PushSize_(memory_arena *Arena, memory_index SizeInit, arena_push_params Params = DefaultArenaParams())
+PushSize_(memory_arena *Arena, umm SizeInit, arena_push_params Params = DefaultArenaParams())
 {
     void *Result = 0;
 
-    memory_index Size = 0;
+    umm Size = 0;
     if(Arena->CurrentBlock)
     {
         Size = GetEffectiveSizeFor(Arena, SizeInit, Params);
@@ -199,7 +199,7 @@ PushSize_(memory_arena *Arena, memory_index SizeInit, arena_push_params Params =
             Arena->MinimumBlockSize = 1024*1024;
         }
 
-        memory_index BlockSize = Max(Size, Arena->MinimumBlockSize);
+        umm BlockSize = Max(Size, Arena->MinimumBlockSize);
 
         platform_memory_block *NewBlock = Platform.AllocateMemory(BlockSize, Arena->AllocationFlags);
         NewBlock->ArenaPrev = Arena->CurrentBlock;
@@ -209,7 +209,7 @@ PushSize_(memory_arena *Arena, memory_index SizeInit, arena_push_params Params =
     Assert((Arena->CurrentBlock->Used + Size) <= Arena->CurrentBlock->Size);
 
     // TODO: Assert alignment!
-    memory_index AlignmentOffset = GetAlignmentOffset(Arena, Params.Alignment);
+    umm AlignmentOffset = GetAlignmentOffset(Arena, Params.Alignment);
     Result = Arena->CurrentBlock->Base + Arena->CurrentBlock->Used + AlignmentOffset;
     Arena->CurrentBlock->Used += Size;
 

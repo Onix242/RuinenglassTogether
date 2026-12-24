@@ -8,7 +8,7 @@
    ======================================================================== */
 
 //
-// IMPORTANT: Don't rearrangle the language list at the top of loc_symbol.txt
+// IMPORTANT: Don't rearrange the language list at the top of loc_symbol.txt
 //
 
 //
@@ -161,12 +161,12 @@ ToRadix40(u8 c)
     return(Result);
 }
 
-internal u64
+internal sym64
 ToRadix40(string String)
 {
     Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
 
-    u64 Result = 0;
+    sym64 Result = 0;
     for(u8 *Scan = String.Data;
         *Scan;
         Scan++)
@@ -178,10 +178,10 @@ ToRadix40(string String)
 }
 
 // COULDDO(chowie): Is prefix or infix function possible?
-internal u64
-ToRadix40(u64 Prefix, string Suffix)
+internal sym64
+ToRadix40(sym64 Prefix, string Suffix)
 {
-    u64 Result = Prefix;
+    sym64 Result = Prefix;
     for(u8 *Scan = Suffix.Data;
         *Scan;
         Scan++)

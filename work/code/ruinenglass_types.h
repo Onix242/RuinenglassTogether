@@ -209,8 +209,6 @@ struct DeferGuard
 #include <limits.h>
 #include <float.h>
 
-typedef size_t memory_index;
-
 typedef int8_t s8;
 typedef int16_t s16;
 typedef int32_t s32;
@@ -239,6 +237,8 @@ typedef wchar_t w16;
 #define enum16(type) u16
 #define enum32(type) u32
 #define enum64(type) u64
+
+typedef u64 sym64; // NOTE: Preprocessor symbol
 
 // NOTE: Stops compiler complaining when casting to GLuint
 #define U32FromPointer(Pointer) ((u32)(umm)(Pointer))

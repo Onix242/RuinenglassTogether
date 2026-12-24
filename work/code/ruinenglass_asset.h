@@ -104,7 +104,7 @@ struct asset_memory_block
     asset_memory_block *Next;
     // NOTE: u64 for alignment reasons otherwise would be u32
     enum64(asset_memory_block_flags) Flags;
-    memory_index Size;
+    umm Size;
 };
 
 // NOTE: Loaded from disc
