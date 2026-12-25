@@ -12,15 +12,27 @@
    ******************************
     A remaley hash symmetric matrix + fairmath pity system (lerp & variants) model.
 
-    o
-     \
-      o--o--o
-       \ |
-        o
+    IMPORTANT: Example graph:
 
-    - Only a unique edgem, no duplicate edges from the same node.
-    - Can use numeric space to add nodes instead of self-loops e.g.
-      RemaleyHash(1, 1) = node rather than maintaining a separate list!
+          god   ppl
+            o--o----o
+           /  /    revolt
+          o--o
+    royalty  govt
+
+    IMPORTANT: Details:
+
+    - No need to save edge connections to nodes explicitly,
+      InvertRemaleyHash(EdgeIndex) gives which nodes are
+      connected. Ordered by "highest" assigned in array/enum.
+
+    - Only a unique edge, no duplicate edges from the same node.
+
+    - Null nodes using 0 (remaley hash allows 0. 0 is unusual, usually
+      reserved in a perfect hash), self-loops allowed e.g.
+      RemaleyHash(1, 1) rather than maintaining a separate list!
+
+    - Ignores row-major or column-major
  
     Uses pairwise matrices (remaley hash) for both an undirected graph
     and to store two-axis data, and lerp as the resolution structure
@@ -32,8 +44,9 @@
     Fairmath is to transition within the matrix (edge weights).
 */
 
+// TODO: Auto-generate this data (tables + enums)?
 // TODO: Do the same for maps?
-global u64
+global sym64
 WaypointTopicSymbols[] =
 {
     $top_null,
@@ -54,7 +67,7 @@ enum waypoint_topic_symbol
     top_revolt,
 };
 
-global u64
+global sym64
 WaypointLinkSymbols[] =
 {
     $lnk_null,
@@ -66,6 +79,7 @@ WaypointLinkSymbols[] =
     $lnk_unrest,
 };
 
+// COULDDO: Do I need to support directional graphs?
 enum dense_edge_type : u8
 {
     EdgeType_AtoB = BitSet(0),
@@ -74,10 +88,10 @@ enum dense_edge_type : u8
 };
 struct dense_edge
 {
-    u64 Radix40; // String
+    sym64 ID;
     enum8(dense_edge_type) Type;
-    u8 FairmathWeight;
-    b32 Visited;
+    u8 FairmathWeight; // TODO: Use!
+    b32 Visited; // TODO: Use!
     // IMPORTANT: Edge doesn't store any info about it's edge, it's
     // implied by the EdgeTable's index
 };
@@ -85,14 +99,27 @@ struct dense_edge
 #define PAIRWISE_TABLE_MAX(TableDim) (TableDim * (TableDim + 1) / 2)
 struct dense_graph
 {
+    sym64 ID;
     dense_edge *EdgeTable;
     u32 EdgeCount;
-    u32 NodeMax;
+    s32 NodeMax;
 };
 
-// TODO: Make sparse graph with hash? (however, you must store the index)
-// RESOURCE(): https://zdimension.fr/everyone-gets-bidirectional-bfs-wrong/
-// TODO: Bi-directional BFS
+union path_graph
+{
+    struct
+    {
+        s32 *Path;
+        s32 Distance;
+    };
+    struct
+    {
+        u32 *Nodes;
+        u32 Connections;
+    };
+};
+
+// COULDDO: Make sparse graph with hash? (however, you must store the index)
 
 #define RUINENGLASS_GRAPH_H
 #endif

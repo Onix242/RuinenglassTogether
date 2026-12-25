@@ -54,19 +54,19 @@
     - FromRadix40() to extract as string
         string Print = FromRadix40(&TextArena, $png)
 
-    - ToRadix40(u64 Prefix, string Suffix) to append a new string at the
+    - ToRadix40(sym64 Prefix, string Suffix) to append a new string at the
       end. E.g. for animation, if arm was had a hash, you can call
       ToRadix40 to append a string (e.g. _01) for arm_01 or (e.g. _L)
       for arm_L.
-        u64 NewArm = ToRadix40($arm, CONST_STRING("_01"));
-        u64 LArm = ToRadix40($arm, CONST_STRING("_L"));
+        sym64 NewArm = ToRadix40($arm, CONST_STRING("_01"));
+        sym64 LArm = ToRadix40($arm, CONST_STRING("_L"));
       OR
-        u64 BodyPart = ToRadix40Sing($hero_, $arm);
+        sym64 BodyPart = ToRadix40Sing($hero_, $arm);
 
     - In standard string comparison:
-        u64 Part = ToRadix40Range(CONST_STRING("hero_arm"), 2, 4);
-        u64 Hero = ToRadix40Chop(CONST_STRING("hero_arm"), 4);
-        u64 Arm  = ToRadix40Skip(CONST_STRING("hero_arm"), 4);
+        sym64 Part = ToRadix40Range(CONST_STRING("hero_arm"), 2, 4);
+        sym64 Hero = ToRadix40Chop(CONST_STRING("hero_arm"), 4);
+        sym64 Arm  = ToRadix40Skip(CONST_STRING("hero_arm"), 4);
 
     - Combine with different string ops
         string EXEPath   = CONST_STRING("work\code\FairChanceFairDetective.exe");
@@ -94,7 +94,7 @@
         struct
         {
             string LongName;
-            u64 ShortDevNameRadix40;
+            sym64 ShortDevNameRadix40;
             string Desc;
         };
 
@@ -250,12 +250,12 @@ ToRadix40(u8 c)
     return(Result);
 }
 
-internal u64
+internal sym64
 ToRadix40(string String)
 {
     Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
 
-    u64 Result = 0;
+    sym64 Result = 0;
     for(u8 *Scan = String.Data;
         *Scan;
         Scan++)
@@ -267,10 +267,10 @@ ToRadix40(string String)
 }
 
 // COULDDO(chowie): Is prefix or infix function possible?
-internal u64
-ToRadix40(u64 Prefix, string Suffix)
+internal sym64
+ToRadix40(sym64 Prefix, string Suffix)
 {
-    u64 Result = Prefix;
+    sym64 Result = Prefix;
     for(u8 *Scan = Suffix.Data;
         *Scan;
         Scan++)
@@ -281,13 +281,13 @@ ToRadix40(u64 Prefix, string Suffix)
     return(Result);
 }
 
-internal u64
+internal sym64
 ToRadix40Range(string String, umm Start = 0, umm End = 0)
 {
     Assert(End <= RADIX40_MAX_STRING_SIZE);
     Assert(AbsDifferenceClampAboveZero((u32)Start, (u32)End) <= RADIX40_MAX_STRING_SIZE);
 
-    u64 Result = 0;
+    sym64 Result = 0;
     umm Count = 0 + Start;
     for(u8 *Scan = String.Data + Start;
         *Scan && (Count < End);
@@ -299,12 +299,12 @@ ToRadix40Range(string String, umm Start = 0, umm End = 0)
     return(Result);
 }
 
-internal u64
+internal sym64
 ToRadix40Chop(string String, umm End)
 {
     Assert(End <= RADIX40_MAX_STRING_SIZE);
 
-    u64 Result = 0;
+    sym64 Result = 0;
 
     umm Count = 0;
     for(u8 *Scan = String.Data;
@@ -317,13 +317,13 @@ ToRadix40Chop(string String, umm End)
     return(Result);
 }
 
-internal u64
+internal sym64
 ToRadix40Skip(string String, umm Start)
 {
     Assert(String.Size <= RADIX40_MAX_STRING_SIZE);
     Assert(Start <= String.Size);
 
-    u64 Result = 0;
+    sym64 Result = 0;
     for(u8 *Scan = String.Data + Start;
         *Scan;
         Scan++)
@@ -335,7 +335,7 @@ ToRadix40Skip(string String, umm Start)
 }
 
 internal string
-FromRadix40(memory_arena *Arena, u64 Radix, b32 SymIndicator = false, string Ref = Radix40ToAscii)
+FromRadix40(memory_arena *Arena, sym64 Radix, b32 SymIndicator = false, string Ref = Radix40ToAscii)
 {
     string Result = {};
     Result.Data = PushArray(Arena, u8, RADIX40_MAX_STRING_SIZE);
@@ -359,20 +359,20 @@ FromRadix40(memory_arena *Arena, u64 Radix, b32 SymIndicator = false, string Ref
 
 // NOTE(chowie): Appends chars at end of string like djb2 hash()
 // COULDDO(chowie): Improve adding a single character without fromradix40()?
-internal u64
-ToRadix40Sing(u64 Prefix, u64 Suffix)
+internal sym64
+ToRadix40Sing(sym64 Prefix, sym64 Suffix)
 {
-    u64 Result = Prefix;
+    sym64 Result = Prefix;
     Result = 40*Result + Suffix;
     return(Result);
 }
 
 // TODO(chowie): Slow-path, converts with from. Check if this is wrong!
-internal u64
-ToRadix40Mult(memory_arena *Arena, u64 Prefix, u64 Suffix)
+internal sym64
+ToRadix40Mult(memory_arena *Arena, sym64 Prefix, sym64 Suffix)
 {
     string FromRadixStringTest = FromRadix40(Arena, Suffix, false);
-    u64 nValue = ToRadix40(Prefix, FromRadixStringTest);
+    sym64 nValue = ToRadix40(Prefix, FromRadixStringTest);
     return(nValue);
 }
 

@@ -192,7 +192,7 @@ EndDebugStat(debug_stat *Stat)
     }
 }
 
-internal memory_index
+internal umm
 DEBUGEventToText(char *Buffer, char *End, debug_element *Element,
                  debug_event *Event, enum32(debug_variable_to_text_flag) Flags)
 {

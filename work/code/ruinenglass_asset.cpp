@@ -139,7 +139,7 @@ InsertBlock(asset_memory_block *Prev, u64 Size, void *Memory)
 }
 
 internal asset_memory_block *
-FindBlockForSize(game_assets *Assets, memory_index Size)
+FindBlockForSize(game_assets *Assets, umm Size)
 {
     asset_memory_block *Result = 0;
 
@@ -216,8 +216,8 @@ AcquireAssetMemory(game_assets *Assets, u32 Size, u32 AssetIndex, enum32(asset_h
             // NOTE: Always place asset there!
             Result = (asset_memory_header *)(Block + 1);
 
-            memory_index RemainingSize = Block->Size - Size;
-            memory_index BlockSplitThreshold = 4096; // TODO: Set this based on the smallest asset size
+            umm RemainingSize = Block->Size - Size;
+            umm BlockSplitThreshold = 4096; // TODO: Set this based on the smallest asset size
             // NOTE: Inserts header with a free block
             if(RemainingSize > BlockSplitThreshold)
             {
@@ -633,7 +633,7 @@ GetRandomSoundFrom(game_assets *Assets, enum32(asset_type_id) TypeID, random_ser
 }
 
 internal game_assets *
-AllocateGameAssets(memory_index Size, tran_state *TranState,
+AllocateGameAssets(umm Size, tran_state *TranState,
                    platform_texture_op_queue *TextureOpQueue)
 {
     TIMED_FUNCTION();

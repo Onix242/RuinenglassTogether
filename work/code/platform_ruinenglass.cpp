@@ -87,10 +87,11 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     temporary_memory RenderMemory = BeginTemporaryMemory(&TranState->TranArena);
 
     //
-    // Load loc .csv file
+    // Load loc string table
     //
 
     // TODO: Run this in settings too
+    // TODO: Read off pack file
 
     lang_tags LangTags = {};
     w16 DefaultLang[512];
@@ -98,17 +99,33 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     u64 LangID = GetFirstAvailablePreferenceID(LangTags);
 
     //
-    // Graph Test TODO: Remove and use this for various things!
+    // Graph Test TODO: Use this in game_mode_world.cpp for various things?
     //
 
-    dense_graph *Graph = InitDenseGraph(&TranState->TranArena, PAIRWISE_TABLE_MAX(Len(WaypointTopicSymbols)),
-                                        Len(WaypointTopicSymbols));
-    AddOrUpdateDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt, $lnk_superst, EdgeType_BtoA);
+    // COULDDO: Automate this in a UI to pack/text file like Path of Exile 2 (POE2)?
+    //
+    // $map_brchap
+    // top_royalty top_govt $lnk_advisor
+    //
+    dense_graph *Graph = InitDenseGraph(&TranState->TranArena, Len(WaypointTopicSymbols),
+                                        $map_brchap);
+    SetDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt, $lnk_advisor);
+    SetDenseEdge(&TranState->TranArena, Graph, top_god, top_royalty, $lnk_diviner);
+    SetDenseEdge(&TranState->TranArena, Graph, top_god, top_ppl, $lnk_superst);
+    SetDenseEdge(&TranState->TranArena, Graph, top_govt, top_ppl, $lnk_dracolaw);
+    SetDenseEdge(&TranState->TranArena, Graph, top_revolt, top_ppl, $lnk_unrest);
 
-    ClearDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt);
+//    ClearDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt);
 
-    u32 NeighbourCount = TraverseNeighbours(&TranState->TranArena, Graph, top_govt, EdgeType_AtoB);
-    u32 *OppositeRows = GetRemaleyHashTableOppositeRows(&TranState->TranArena, top_govt, Graph->NodeMax);
+    path_graph *Neighbours = GetNeighbours(&TranState->TranArena, Graph, top_govt);
+    u32 *OppositeRows = GetRemaleyHashTableOppositeRowsByIndex(&TranState->TranArena,
+                                                               top_govt, Graph->NodeMax);
+
+    path_graph *PathGraph = PushStruct(&TranState->TranArena, path_graph);
+    PathGraph->Path = PushArray(&TranState->TranArena, s32, Graph->NodeMax);
+
+    GetShortestPathUniform(&TranState->TranArena, Graph, PathGraph,
+                           top_royalty, top_revolt);
 
     //
     // Render
