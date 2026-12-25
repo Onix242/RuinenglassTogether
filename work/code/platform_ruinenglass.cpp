@@ -107,25 +107,50 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     // $map_brchap
     // top_royalty top_govt $lnk_advisor
     //
-    dense_graph *Graph = InitDenseGraph(&TranState->TranArena, Len(WaypointTopicSymbols),
-                                        $map_brchap);
-    SetDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt, $lnk_advisor);
-    SetDenseEdge(&TranState->TranArena, Graph, top_god, top_royalty, $lnk_diviner);
-    SetDenseEdge(&TranState->TranArena, Graph, top_god, top_ppl, $lnk_superst);
-    SetDenseEdge(&TranState->TranArena, Graph, top_govt, top_ppl, $lnk_dracolaw);
-    SetDenseEdge(&TranState->TranArena, Graph, top_revolt, top_ppl, $lnk_unrest);
 
-//    ClearDenseEdge(&TranState->TranArena, Graph, top_royalty, top_govt);
+    uniform_graph *Graph = InitUniformGraph(&TranState->TranArena, Len(WaypointTopicSymbols),
+                                            $map_brchap);
+    SetEdge(Graph, top_royalty, top_govt);
+    SetEdge(Graph, top_god, top_royalty);
+    SetEdge(Graph, top_god, top_ppl);
+    SetEdge(Graph, top_govt, top_ppl);
+    SetEdge(Graph, top_revolt, top_ppl);
 
-    path_graph *Neighbours = GetNeighbours(&TranState->TranArena, Graph, top_govt);
+//    ClearEdge(Graph, top_royalty, top_govt);
+
+    uniform_path *Neighbours = GetNeighbours(&TranState->TranArena, Graph, top_govt);
     u32 *OppositeRows = GetRemaleyHashTableOppositeRowsByIndex(&TranState->TranArena,
                                                                top_govt, Graph->NodeMax);
 
-    path_graph *PathGraph = PushStruct(&TranState->TranArena, path_graph);
-    PathGraph->Path = PushArray(&TranState->TranArena, s32, Graph->NodeMax);
+    uniform_path *PathGraph = PushStruct(&TranState->TranArena, uniform_path);
+    PathGraph->Path = PushArray(&TranState->TranArena, s16, Graph->NodeMax);
 
-    GetShortestPathUniform(&TranState->TranArena, Graph, PathGraph,
-                           top_royalty, top_revolt);
+    GetPath(&TranState->TranArena, Graph, PathGraph,
+            top_royalty, top_revolt);
+
+    //
+
+    weighted_graph *WeightedGraph = InitWeightedGraph(&TranState->TranArena, Len(WaypointTopicSymbols),
+                                                      $map_brchap);
+    SetEdge(WeightedGraph, top_royalty, top_govt, 5.0f);
+    SetEdge(WeightedGraph, top_god, top_royalty, 3.0f);
+    SetEdge(WeightedGraph, top_god, top_ppl, 10.0f);
+    SetEdge(WeightedGraph, top_govt, top_ppl, 1.0f);
+    SetEdge(WeightedGraph, top_revolt, top_ppl, 1.0f);
+
+//    ClearEdge(WeightedGraph, top_royalty, top_govt);
+
+    weighted_path *WeightedPath = PushStruct(&TranState->TranArena, weighted_path);
+    WeightedPath->Path = PushArray(&TranState->TranArena, s16, Graph->NodeMax);
+    WeightedPath->Cost = 0.0f;
+
+    GetPath(&TranState->TranArena, WeightedGraph, WeightedPath,
+            top_royalty, top_revolt);
+
+    RecostEdge(WeightedGraph, FairmathOp_Add, top_god, top_ppl, 50);
+
+    // COULDDO: Visited paths changes it's weights to something lower?
+    // COULDDO: Weights = traversal block types in the world?
 
     //
     // Render
