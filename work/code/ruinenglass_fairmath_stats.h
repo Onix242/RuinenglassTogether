@@ -91,41 +91,31 @@
 //  Eerp2 Sub: 55%
 //  Eerp3 Sub: 58%
 
-struct fairmath
-{
-    // NOTE(chowie): These are split to lerp if you want to visualise as a bar
-    v2 Norm; // .Avg = Original value, .t Raw amount/delta
-};
-
 enum fairmath_op
 {
     FairmathOp_Add,
     FairmathOp_Sub,
 };
-
 enum fairmath_stat_outcome
 {
-    StatOutcome_Punchy, // Against Enemies = Lerp(A, B, 1)   for add or A - B*A for sub
-    StatOutcome_Large,  // Protect Players = Eerp(A, B, 1)   for add or Eerp(A, -B, 1) for sub
+    StatOutcome_Punchy, // Against Enemies = Lerp(A, B, 1) for add or A - B*A for sub
+    StatOutcome_Large, // Protect Players = Eerp(A, B, 1) for add or Eerp(A, -B, 1) for sub
     StatOutcome_Medium, // Protect Players = Eerp(A, B*A, 1) for add or Eerp(A, -B*A, 1) for sub
-    StatOutcome_Small,  // Protect Players = Eerp(A, B*B, 1) for add or Eerp(A, -B*B, 1) for sub
+    StatOutcome_Small, // Protect Players = Eerp(A, B*B, 1) for add or Eerp(A, -B*B, 1) for sub
 };
 
-// NOTE(chowie): Don't use this function unless you clamp it
-internal f32
-PercentTo01(f32 Value)
+// RESOURCE(): https://choicescriptdev.fandom.com/wiki/Arithmetic_operators
+// RESOURCE(): https://emshort.blog/2016/02/15/set-check-or-gate-a-problem-in-personality-stats/
+// NOTE(from cvaneseltine): "The idea of fairmath is the closer a variable is to 100 (the higher it is), the harder it is to increase. The closer a variable is to 0 (the lower it is), the harder it is to decrease."
+// Outputs values heavily towards the center!
+// NOTE(chowie): Never increases past 100 or decreases past 1 unless if either are set as the starting value.
+struct fairmath
 {
-    f32 Result = Value/100.0f;
-    return(Result);
-}
+    // NOTE(chowie): These are split to lerp if you want to visualise as a bar
+    v2 Norm;  // .Avg = Original value, .t Raw amount/delta
+};
 
-internal v2
-PercentTo01(v2 Value)
-{
-    v2 Result = Value/100.0f;
-    return(Result);
-}
-
+// COULDDO(chowie): Better Dampers?
 internal f32
 FairmathLerp01(f32 Avg, f32 t)
 {
@@ -136,8 +126,6 @@ FairmathLerp01(f32 Avg, f32 t)
 // NOTE(chowie): Multiplicative scaling for slow starts (hard
 // mode). Large gains (t) at <50 avg are tougher/smaller, evens
 // out on ~50+ base. More resilient losses overall.
-// IMPORTANT(chowie): Eerp is used over lerp since lerp can produce
-// negative percentages and eerp generates stable values more often.
 internal f32
 FairmathEerp01(f32 Avg, f32 t)
 {
@@ -146,16 +134,15 @@ FairmathEerp01(f32 Avg, f32 t)
 }
 
 internal f32
-FairmathFnma(f32 Avg, f32 t)
+FairmathFma(f32 Avg, f32 t)
 {
-    f32 Result = Avg - t*Avg;
+    // Default "f32 Result = Avg - t*Avg;"
+    f32 Result = Avg + t*Avg;
     return(Result);
 }
 
-// RESOURCE(): Averaging with Lerp - https://blog.demofox.org/2016/08/23/incremental-averaging/
-// IMPORTANT(chowie): Weave in the types of gains you're looking for
 internal fairmath
-FairmathOpInternal(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
+FairmathOp01(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
 {
     fairmath Result = {};
 
@@ -179,7 +166,7 @@ FairmathOpInternal(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcom
                 // Step 1: A - (A*(B/1))
                 // Step 2: A - (A/(1/B))
                 // Step 3: A - B*A
-                Result.Norm.t = FairmathFnma(Value.Avg, Value.t);
+                Result.Norm.t = FairmathFma(Value.Avg, Negative*Value.t);
             }
             else
             {
@@ -187,13 +174,11 @@ FairmathOpInternal(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcom
             }
         } break;
 
-        // NOTE(chowie): Good for impactful negative values, not as debilitating as Punchy
         case StatOutcome_Large:
         {
             Result.Norm.t = FairmathEerp01(Value.Avg, Negative*Value.t);
         } break;
 
-        // NOTE(chowie): Medium/Small have similar values sometimes
         case StatOutcome_Medium:
         {
             Result.Norm.t = FairmathEerp01(Value.Avg, Negative*Sqr(Value.t));
@@ -210,58 +195,33 @@ FairmathOpInternal(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcom
     return(Result);
 }
 
-// STUDY(chowie): Old method to round decimal floats accurately,
-// times float by 100 -> round -> divide back to float
-struct fairmath_result
+internal fairmath
+FairmathOp(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
 {
-    fairmath Percent;
-    fairmath Decimal;
-};
-
-// NOTE(chowie): Dev-facing 01 v2 - can do this for subsequent times
-internal fairmath_result
-FairmathOp01(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
-{
-    fairmath FairmathOp = FairmathOpInternal(Op, Value, StatOutcome);
-
-    fairmath_result Result = {};
-    Result.Percent.Norm = Round(100.0f*FairmathOp.Norm);
-    Result.Decimal.Norm = PercentTo01(Result.Percent.Norm);
+    fairmath Result = FairmathOp01(Op, Clamp01MapToRange(0, Value, 100), StatOutcome);
     return(Result);
 }
 
-// NOTE(chowie): User-facing percent v2 - can do this for the first time
-internal fairmath_result
-FairmathOp(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
+// NOTE: V2(1, 50) with roundf() = 51, but with Round() = 50
+// COULDDO: Technically, fairmath shouldn't have a final clamp in
+// Result, but other lerp's don't play nice and the extremes (0 or 1)
+internal fairmath
+FairmathOpPercent(fairmath_op Op, v2 Value, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
 {
-    Assert((Value.x >= 0.0f) && (Value.x <= 100.0f) &&
-           (Value.y >= 0.0f) && (Value.y <= 100.0f));
-    fairmath_result Result = FairmathOp01(Op, Value, StatOutcome);
+    fairmath Result = FairmathOp(Op, Value, StatOutcome);
+    Result =
+    {
+        Clamp(1, Round(100.0f*Result.Norm.Avg), 100),
+        Clamp(1, Round(100.0f*Result.Norm.t), 100),
+    };
+
     return(Result);
 }
 
-internal fairmath_result
-FairmathOpClamp(enum32(fairmath_op) Op, v2 Value, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
+internal fairmath
+FairmathOpPercentTo01(v2 Value)
 {
-    fairmath_result Result = FairmathOp01(Op, Clamp01MapToRange(0, Value, 100), StatOutcome);
-    return(Result);
-}
-
-// NOTE(chowie): Custom range that's _the same_ for both .Avg and .t
-internal fairmath_result
-FairmathOp(fairmath_op Op, f32 Min, v2 Value, f32 Max, fairmath_stat_outcome StatOutcome = StatOutcome_Punchy)
-{
-    fairmath_result Result = FairmathOp01(Op, Clamp01MapToRange(Min, Value, Max), StatOutcome);
-    return(Result);
-}
-
-// NOTE(chowie): Optional subgating/clamp in lerp if you don't want
-// the stat gains to be too dramatic e.g. t = max of 20%
-// NOTE(chowie): Custom range that's _different_ for both .Avg and .t
-internal fairmath_result
-FairmathOp(enum32(fairmath_op) Op, v2 Min, v2 Value, v2 Max, enum32(fairmath_stat_outcome) StatOutcome = StatOutcome_Punchy)
-{
-    fairmath_result Result = FairmathOp01(Op, Clamp01MapToRange(Min, Value, Max), StatOutcome);
+    fairmath Result = { Value/100.0f };
     return(Result);
 }
 
