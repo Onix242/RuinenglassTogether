@@ -18,8 +18,8 @@
     IMPORTANT: Details:
 
     - Input order agnostic (pairwise means swaps min to ensure ID is
-      consistent), A must always be the highest value. Thus,
-      simplifying the API.
+      consistent), A is always the highest value (column major).
+      Thus, simplifying the API.
 
     - Supports self-loop edges (diagonal of matrix), e.g. RemaleyHash(1, 1)
 

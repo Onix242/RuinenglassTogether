@@ -7,6 +7,8 @@
    $Notice: $
    ======================================================================== */
 
+#include "ruinenglass_ballot_brain.h"
+
 struct entity;
 
 //

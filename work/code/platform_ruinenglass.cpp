@@ -99,6 +99,17 @@ GAME_UPDATE_AND_RENDER(GameUpdateAndRender)
     u64 LangID = GetFirstAvailablePreferenceID(LangTags);
 
     //
+    // NPC Voting Test (To create graph goal)
+    //
+
+    u32 TotalVoters = 3;
+    voter_group *VoterGroup = InitVoterGroup(&TranState->TranArena, WaypointTopicSymbols,
+                                             TotalVoters);
+
+    CastVote(VoterGroup);
+    CreateItinerary(&TranState->TranArena, VoterGroup);
+
+    //
     // Graph Test TODO: Use this in game_mode_world.cpp for various things?
     //
 
