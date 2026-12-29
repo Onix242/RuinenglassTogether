@@ -8,14 +8,43 @@
    ======================================================================== */
 
 /* STUDY: Handling tri-state for long-term ids
-  0 - No reference
-  1 - Reference to something in sim range
-  2 - Reference to something out of sim range
+   0 - No reference
+   1 - Reference to something in sim range
+   2 - Reference to something out of sim range
 
-  Normally below would be the simple case if we didn't support out of
-  core-sized worlds:
-  0 - No reference
-  1 - Reference to something
+   Normally below would be the simple case if we didn't support out of
+   core-sized worlds:
+   0 - No reference
+   1 - Reference to something
+
+   TODO: Stimergy (Scent Maps, Influence Maps, Breadcrumb Trails)
+
+   - For fuzzy/emergent behaviour
+
+   - Dynamic local steering (A* for high level steering). Also called
+     region graph + local tile grid.
+
+   - Store an f32 for each block/cell per scent e.g. haul/job,
+     warmth/comfort, miasma/filth, flee/threat.
+
+   - Deposte (Write) = For the current cell, Entity scents are worth
+     different points e.g. Player add 1.0f every 0.5 sec (player
+     scent), enemies add 10.0f (danger scent). Can be split
+
+   - Diffusion (Spread) = Cheap blur to spread values to neighbouring
+     cells, so scent wraps around cirners and through doorways.
+
+   - Evaporation (Decay) = All values decay every tick e.g. scent *=
+     0.95f, so old trails go away.
+
+   - Sense + Steer (Read) = NPCs samples 4-8 blocks/cells around them
+     and steer up towards the strongest positive scent or away from
+     danger.
+
+   - Typically used for stealth games, colony sims, horde shooters.
+
+   - Benefits = many-to-many pathfinding, auto-target switching.
+
 */
 
 // TODO: It seems like we have store ChunkX/Y/Z with each entity
@@ -29,7 +58,7 @@ introspect(category:"world") struct world_p
     v3 Offset_; // NOTE: Offset from chunk center
 };
 
-// TODO: Could make tile chunks and make multiple chunks for X/Y/Z
+// COULDDO: Could make tile chunks and make multiple chunks for X/Y/Z
 // NOTE: Stores entities within a block
 struct world_entity_block
 {

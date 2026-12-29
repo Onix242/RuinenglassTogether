@@ -11,7 +11,7 @@
    WHAT IS ADJACENCY MATRIX (MULTI)GRAPH?
    ******************************
 
-    Logine: Graph stored as a symmetric matrix (with lower triangle
+    Logline: Graph stored as a symmetric matrix (with lower triangle
     optimisation)
 
     Heuristic functions for cost are sqrt distance and fairmath pity
@@ -133,59 +133,48 @@
     COULDDO: Save important paths where NPCs got stuck, ambushed
     COULDDO: Camera fustrum's currently visible nodes, to prevent
     pop-ins if need to spawn something
+    TODO: NPCs on a guided tour lower weights on unseen/unexplored area
 
-    RESOURCE(): https://www.drmaciver.com/2017/05/a-hybrid-voting-system-for-scheduling/
-    TODO: Randomise for waypoints
+    IMPORTANT: How many nodes?
+    Target Budget        f32 (4 bytes)    u8 (1 byte)
+    64 KB (L1 Cache)      ~181 nodes       ~362 nodes
+    512 KB (L2 Cache)     ~512 nodes     ~1,024 nodes
+    2 MB (Large L2 / L3)  ~1,024 nodes   ~2,048 nodes
+    8 MB (L3 Cache)       ~2,048 nodes   ~4,096 nodes
+    16 MB (L3 / RAM)      ~2,896 nodes   ~5,793 nodes
 
-    Everyone selects 4-5 options e.g. times available
+    COULDDO: Visibility graphs + voting (splits ties)
+    Or Scent Map (low level) + pathfinding Voting (high level)
 
-    So for scheduling it seems like approval voting is in fact very
-    well suited. But is there a system that combines the benefits of
-    both?
+    - Make an event queue for revotes
 
-    There is! It's in fact an extremely direct hybrid of the two,
-    but weirdly not one I’ve seen before.
+    - Visibility graphs puts nodes on corner with minkowski sum by
+      group's radius (avg) using AddRadiusTo()
 
-    1. Everyone casts a vote as in approval voting. That is, they
-    specify a list of acceptable options.
+    - Re-trigger a new vote when it reaches or nears a visibility node
 
-    2. When tallying, you pick a random voter and restrict the set
-    of possible winners to the ones on their ballot.
+    - Arrival radius:
 
-    3. Amongst that restricted set, votes are tallied as per normal
-    approval voting, picking the one that the largest number of
-    people approve of.
+    - Smooth cornering = 1.5x or 2x as group approaches corner, cast revote 
+    - Momentum continuity (before group finishes turning)
 
-    And that’s all there is to it. It satisfies the proportionality
-    criterion that any voting block will on average get an
-    acceptable answer at least in proportion to the size of the bloc
-    (they may get it much more than that, but that’s intrinsic to
-    the problem: e.g. the set of people who are happy with every
-    answer will get an acceptable answer 100% of the time), while
-    still being broadly majoritarian because of the approval voting
-    component.
+    - Raycast individual NPC or group for every revote
 
-    You can also add a threshold if you like. Because each person
-    votes for multiple options, doing so is much simpler than in
-    normal random ballot, and much more reasonable, so you could
-    quite easily decide to e.g. exclude any options from the
-    schedule that fewer than half of the people can go to (or even
-    more complicated criterion like e.g. it being at least some
-    fixed fraction of the approval winning outcome). The result is
-    that you only end up excluding people who really can't make any
-    day that most other people in the group can. Which is fair
-    enough really, though a bit unfortunate.
+    - Revote for NPC status: tired, hungry etc that may make them
+      split off into group
 
-    Is this applicable to non-scheduling problems? I don't know. It
-    might be! I think it adds a strong centrist bias to random
-    ballot, which can be both good and bad.
+    - Revoting has problems of infinite loops
+    - Add visited node decay (tabu list) store LRU of last 2-3 visited
+      nodes and make weights cost more, decay over time so if hit dead
+      end, can turn back.
 
-    The properties of scheduling which matter here are I think:
+    - Give bonus weighting to nodes that continues in the group's
+      current travelling direction.
 
-    Every voter typically has many acceptable options
-    It's something done often enough that the randomness tends to balance out
-    It's something where despite that consensus is probably more important than true proportionality.
-
+    - Make an 'early interrupt' revote, especially if door slams shut
+      or dynamic obstacle blocks current visibility edge or a
+      high-priority stimulus, if hear loud noise. Force revote at
+      current position as a temporary node.
 */
 
 // TODO: Auto-generate this data (tables + enums)?
@@ -211,6 +200,7 @@ enum waypoint_topic_symbol
 };
 
 // COULDDO: If uniform graphs is used a lot, pack this into u64 bitmask + ctz?
+// COULDDO: If decide to have bitflags, ignore implementing the bitmask above!
 struct uniform_edge
 {
     u8 IsValid : 1;

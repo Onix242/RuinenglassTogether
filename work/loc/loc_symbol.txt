@@ -95,14 +95,6 @@ $top_royalty
 $top_govt
 $top_revolt
 
-$lnk_null
-$lnk_superst
-$lnk_dracolaw
-$lnk_diviner
-$lnk_qpiety
-$lnk_advisor
-$lnk_unrest
-
 $game_ver
 $game_demo
 

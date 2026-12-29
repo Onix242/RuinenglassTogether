@@ -1,4 +1,4 @@
-#define $27122694417 33568043750728088
+#define $28122618222 33830187730500923
 #define $set_l_en_US 329726624915602951
 #define $set_l_en_GB 329726624915602374
 #define $set_l_fr_FR 329726624918418350
@@ -82,13 +82,6 @@
 #define $top_royalty 342807636780391717
 #define $top_govt 5356368620592
 #define $top_revolt 8570190893740192
-#define $lnk_null 4041041077784
-#define $lnk_superst 258626649468017272
-#define $lnk_dracolaw 10345063507291366955
-#define $lnk_diviner 258626586814826310
-#define $lnk_qpiety 6465666018652517
-#define $lnk_advisor 258626574014834710
-#define $lnk_unrest 6465666423708472
 #define $game_ver 3168812279110
 #define $game_demo 126752490012227
 #define $main_new 4151465706315
